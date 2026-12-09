@@ -30,10 +30,12 @@ import java.lang.annotation.*;
  * void deletePerson(int id);
  * </pre></blockquote>
  *
- * <p> <code>{%1}</code> defines a parameter mapping to the primitive type parameter <code>id</code>
+ * <p> {@code {%1}} defines a parameter mapping to the primitive type parameter {@code id}
  *
- * <p> If the return parameter of the delete method is <code>int</code> or <code>int[]</code> for collections
- * then the implementation of the method will return the delete count for each SQL delete statement:
+ * <p> The return type of a delete method is {@code void} or {@code int}. If the parameters are
+ * collections, the statement is executed once per element and the return type is {@code void}
+ * or {@code int[]}. An {@code int} or {@code int[]} return value contains the delete count of
+ * each executed statement:
  *
  * <blockquote><pre>
  * &#64;Delete(sql = "delete from person where id = {%1}")
@@ -47,7 +49,7 @@ import java.lang.annotation.*;
 @Documented
 public @interface Delete {
     /**
-     * This is the SQL statement.
+     * Returns the SQL statement with embedded parameter definitions.
      *
      * @return SQL statement
      * @see SqlParser

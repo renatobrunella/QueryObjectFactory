@@ -21,8 +21,9 @@ package uk.co.brunella.qof.exception;
 import uk.co.brunella.qof.parser.SqlParser;
 
 /**
- * A parsing exception.
- * Thrown by the <code>SqlParser</code>
+ * Thrown by the {@code SqlParser} if a SQL statement contains invalid parameter or result definitions.
+ * <p>
+ * The exception records the position and length of the invalid part of the SQL statement.
  *
  * @see SqlParser
  */
@@ -34,11 +35,11 @@ public class SqlParserException extends RuntimeException {
     private int length;
 
     /**
-     * Creates a SqlParserException.
+     * Creates an {@code SqlParserException}.
      *
      * @param message the error message
-     * @param start   start position in SQL statement
-     * @param length  length of error in SQL statement
+     * @param start   start position of the error in the SQL statement
+     * @param length  length of the erroneous part of the SQL statement
      */
     public SqlParserException(String message, int start, int length) {
         super(message);
@@ -47,7 +48,7 @@ public class SqlParserException extends RuntimeException {
     }
 
     /**
-     * Returns start position of error in SQL statement.
+     * Returns the start position of the error in the SQL statement.
      *
      * @return start position
      */
@@ -56,7 +57,7 @@ public class SqlParserException extends RuntimeException {
     }
 
     /**
-     * Returns length of error in SQL statement.
+     * Returns the length of the erroneous part of the SQL statement.
      *
      * @return length
      */

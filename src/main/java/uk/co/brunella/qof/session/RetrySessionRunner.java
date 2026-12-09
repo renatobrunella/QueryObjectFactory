@@ -22,27 +22,28 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
- * <code>RetrySessionRunner</code> is an implementation of <code>SessionRunner</code>
- * that runs a <code>TransactionRunnable</code> in a session context and retries
- * if an error occured.
+ * {@code SessionRunner} implementation that runs a {@code TransactionRunnable}
+ * in a session and retries it if it fails.
  * <p>
- * Calling <code>execute</code> starts a new session call the <code>run</code>
- * method of the <code>TransactionRunnable</code> and commits or rolls back
- * the transaction on success or failure. If an error occured it retries up to
- * <code>numberOfRetries</code> times. <code>delayInMilliSeconds</code> can be
- * used to wait a specified amount of time between the retries.
+ * Calling {@code execute} starts a new session (or joins an existing one,
+ * depending on the session policy), calls the {@code run} method of the
+ * {@code TransactionRunnable}, and commits the transaction if it succeeds or
+ * rolls it back if it fails. A failed attempt is retried up to
+ * {@code numberOfRetries} times, so the runnable is called at most
+ * {@code numberOfRetries + 1} times. If {@code delayInMilliSeconds} is greater
+ * than zero, the runner waits that long before each retry.
  *
- * <p>Typical usage is like this:</p>
+ * <p>Typical usage:</p>
  *
  * <blockquote><pre>
  * List&lt;Person&gt; personList = ...
  * PersonUpdaterRunnable runnable = new PersonUpdaterRunnable();
  * Integer numberOfUpdates =
- *   new RetrySessionRunner&lt;Integer&gt;(runnable, "MY_CONTEXT_NAME").execute(personList, 3);
+ *   new RetrySessionRunner&lt;Integer&gt;(runnable, "MY_CONTEXT_NAME", 3).execute(personList);
  * </pre></blockquote>
  *
- * @param <T> the type of the result of the <code>TransactionRunnable</code>. If
- *            no result is returned this type should be <code>Void</code>
+ * @param <T> the result type of the {@code TransactionRunnable}; use
+ *            {@code Void} if it returns no result
  * @see SessionRunner
  * @since 1.0.0
  */
@@ -53,11 +54,11 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     private TransactionRunnable<T> runnable;
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the default session context.
+     * Creates a {@code RetrySessionRunner} that starts a new session in the
+     * default session context and does not wait between retries.
      *
-     * @param runnable        a <code>TransactionRunnable</code>
-     * @param numberOfRetries max number of retries
+     * @param runnable        the {@code TransactionRunnable} to run
+     * @param numberOfRetries the maximum number of retries
      * @since 1.0.0
      */
     public RetrySessionRunner(TransactionRunnable<T> runnable, int numberOfRetries) {
@@ -65,11 +66,12 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the default session context.
+     * Creates a {@code RetrySessionRunner} that starts or joins a session in
+     * the default session context, depending on the session policy, and does
+     * not wait between retries.
      *
-     * @param runnable        a <code>TransactionRunnable</code>
-     * @param numberOfRetries max number of retries
+     * @param runnable        the {@code TransactionRunnable} to run
+     * @param numberOfRetries the maximum number of retries
      * @param sessionPolicy   the session policy
      * @since 1.1.0
      */
@@ -78,12 +80,12 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the default session context.
+     * Creates a {@code RetrySessionRunner} that starts a new session in the
+     * default session context.
      *
-     * @param runnable            a <code>TransactionRunnable</code>
-     * @param numberOfRetries     max number of retries
-     * @param delayInMilliSeconds delay inbetween retries in milli seconds
+     * @param runnable            the {@code TransactionRunnable} to run
+     * @param numberOfRetries     the maximum number of retries
+     * @param delayInMilliSeconds the delay between retries in milliseconds
      * @since 1.0.0
      */
     public RetrySessionRunner(TransactionRunnable<T> runnable, int numberOfRetries, long delayInMilliSeconds) {
@@ -91,12 +93,12 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the default session context.
+     * Creates a {@code RetrySessionRunner} that starts or joins a session in
+     * the default session context, depending on the session policy.
      *
-     * @param runnable            a <code>TransactionRunnable</code>
-     * @param numberOfRetries     max number of retries
-     * @param delayInMilliSeconds delay inbetween retries in milli seconds
+     * @param runnable            the {@code TransactionRunnable} to run
+     * @param numberOfRetries     the maximum number of retries
+     * @param delayInMilliSeconds the delay between retries in milliseconds
      * @param sessionPolicy       the session policy
      * @since 1.1.0
      */
@@ -105,12 +107,12 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the session context with the given name.
+     * Creates a {@code RetrySessionRunner} that starts a new session in the
+     * session context with the given name and does not wait between retries.
      *
-     * @param runnable        a <code>TransactionRunnable</code>
+     * @param runnable        the {@code TransactionRunnable} to run
      * @param contextName     the context name
-     * @param numberOfRetries max number of retries
+     * @param numberOfRetries the maximum number of retries
      * @since 1.0.0
      */
     public RetrySessionRunner(TransactionRunnable<T> runnable, String contextName, int numberOfRetries) {
@@ -118,12 +120,13 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the session context with the given name.
+     * Creates a {@code RetrySessionRunner} that starts or joins a session in
+     * the session context with the given name, depending on the session
+     * policy, and does not wait between retries.
      *
-     * @param runnable        a <code>TransactionRunnable</code>
+     * @param runnable        the {@code TransactionRunnable} to run
      * @param contextName     the context name
-     * @param numberOfRetries max number of retries
+     * @param numberOfRetries the maximum number of retries
      * @param sessionPolicy   the session policy
      * @since 1.1.0
      */
@@ -132,13 +135,13 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the session context with the given name.
+     * Creates a {@code RetrySessionRunner} that starts a new session in the
+     * session context with the given name.
      *
-     * @param runnable            a <code>TransactionRunnable</code>
+     * @param runnable            the {@code TransactionRunnable} to run
      * @param contextName         the context name
-     * @param numberOfRetries     max number of retries
-     * @param delayInMilliSeconds delay inbetween retries in milli seconds
+     * @param numberOfRetries     the maximum number of retries
+     * @param delayInMilliSeconds the delay between retries in milliseconds
      * @since 1.0.0
      */
     public RetrySessionRunner(TransactionRunnable<T> runnable, String contextName, int numberOfRetries, long delayInMilliSeconds) {
@@ -149,13 +152,13 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>RetrySessionRunner</code> that creates a session
-     * from the session context with the given name.
+     * Creates a {@code RetrySessionRunner} that starts or joins a session in
+     * the session context with the given name, depending on the session policy.
      *
-     * @param runnable            a <code>TransactionRunnable</code>
+     * @param runnable            the {@code TransactionRunnable} to run
      * @param contextName         the context name
-     * @param numberOfRetries     max number of retries
-     * @param delayInMilliSeconds delay inbetween retries in milli seconds
+     * @param numberOfRetries     the maximum number of retries
+     * @param delayInMilliSeconds the delay between retries in milliseconds
      * @param sessionPolicy       the session policy
      * @since 1.1.0
      */
@@ -167,6 +170,13 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
+     * Runs the {@code TransactionRunnable} in a transaction, retrying on failure.
+     * <p>
+     * An attempt fails if it throws a {@code SystemException}, for example
+     * because the runnable threw an exception. Failed attempts are retried up
+     * to {@code numberOfRetries} times; if the last attempt also fails, its
+     * exception is rethrown.
+     *
      * @see SessionRunner#execute(Object[])
      */
     @Override
@@ -182,11 +192,14 @@ public class RetrySessionRunner<T> extends BaseSessionRunner<T> {
                 if (tries > numberOfRetries) {
                     throw e;
                 }
-            }
-            if (!success && delayInMilliSeconds > 0) {
-                try {
-                    Thread.sleep(delayInMilliSeconds);
-                } catch (InterruptedException ignored) {
+                if (delayInMilliSeconds > 0) {
+                    try {
+                        Thread.sleep(delayInMilliSeconds);
+                    } catch (InterruptedException interrupted) {
+                        // stop retrying, keep the interrupt for the caller
+                        Thread.currentThread().interrupt();
+                        throw e;
+                    }
                 }
             }
         }

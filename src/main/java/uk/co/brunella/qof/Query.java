@@ -30,24 +30,24 @@ import java.lang.annotation.*;
  * Person getPerson(int id);
  *
  * &#64;Query(sql = "select id {%%.id,%%*}, name {%%.name} from person where id = {%1}")
- * Map&lt;Integer, Person&gt; getPerson(int id);
+ * Map&lt;Integer, Person&gt; getPersonMap(int id);
  * </pre></blockquote>
  *
- * <p> <code>{%%.name}</code> defines a result mapping to the setter <code>setName</code> on <code>Person</code>
- * <br> <code>{%%*}</code> defines a the map ket for the colletion type <code>Map</code> using <code>id</code>
- * <br> <code>{int%%1}</code> defines a result mapping to the first parameter of the
- * constructor of <code>Person</code>
- * <br> <code>{%1}</code> defines a parameter mapping to the primitive type parameter <code>id</code>
+ * <p> {@code {%%.name}} defines a result mapping to the setter {@code setName} of {@code Person}
+ * <br> {@code {%%*}} defines the map key of the returned {@code Map}, here the {@code id} column
+ * <br> {@code {int%%1}} defines a result mapping to the first parameter of the
+ * constructor of {@code Person}
+ * <br> {@code {%1}} defines a parameter mapping to the primitive type parameter {@code id}
  *
- * <p> Allowed return types of the query method are:
+ * <p> The query method can return:
  * <ul>
- * <li> An atomic value object type such as <code>int</code>, <code>Double</code>, <code>String</code>, etc. </li>
- * <li> Java object type supporting JavaBean style getters and setters.</li>
- * <li> A value object mapped with a custom mapping adapter
- * <li> A <code>List</code> collection with a generic type definition of one of the above types</li>
- * <li> A <code>Set</code> collection with a generic type definition of one of the above types</li>
- * <li> A <code>Map</code> collection with a generic type definition of one of the above types
- * and an atomic value object type or a value object mapped with custom mapping adapter as map key</li>
+ * <li> an atomic value type such as {@code int}, {@code Double} or {@code String}</li>
+ * <li> a Java bean with JavaBean-style getters and setters</li>
+ * <li> a value object mapped with a custom mapping adapter</li>
+ * <li> a {@code List} whose element type is one of the above types</li>
+ * <li> a {@code Set} whose element type is one of the above types</li>
+ * <li> a {@code Map} whose value type is one of the above types and whose key type is
+ * an atomic value type or a value object mapped with a custom mapping adapter</li>
  * </ul>
  *
  * @see SqlParser
@@ -57,7 +57,7 @@ import java.lang.annotation.*;
 @Documented
 public @interface Query {
     /**
-     * This is the SQL statement.
+     * Returns the SQL statement with embedded parameter and result definitions.
      *
      * @return SQL statement
      * @see SqlParser
@@ -65,30 +65,41 @@ public @interface Query {
     String sql();
 
     /**
-     * This is the class that has the static factory method.
+     * Returns the class that declares the static factory method used to create result objects.
+     *
+     * <p> If set, result objects are created by calling the public static method
+     * {@link #factoryMethod()} of this class instead of a constructor. Constructor parameter
+     * definitions such as {@code {int%%1}} are passed as arguments to the factory method and
+     * must specify a mapping type. The default {@code Object.class} means that no factory
+     * method is used.
      *
      * @return the static factory class
      */
     Class<?> factoryClass() default Object.class;
 
     /**
-     * This is the name of the static factory method.
+     * Returns the name of the static factory method in {@link #factoryClass()}.
      *
      * @return the static factory method name
      */
     String factoryMethod() default "";
 
     /**
-     * This is the actual collection type to be used for the result.
+     * Returns the concrete collection class used for the result.
      *
-     * @return the collection type returned
+     * <p> The class must not be an interface or abstract and must be assignable to the
+     * return type of the method. The default {@code Object.class} means that the collection
+     * type is defined by the {@code Customizer}.
+     *
+     * @return the collection class
      */
     Class<?> collectionClass() default Object.class;
 
     /**
-     * This is the initial capacity of collection.
+     * Returns the initial capacity of the result collection.
      * <p>
-     * Set to 0 for default capacity.
+     * Set to 0 to use the default capacity. A non-zero value requires the collection class to
+     * have a constructor that takes the initial capacity as an {@code int}.
      *
      * @return initial capacity
      */

@@ -18,9 +18,7 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.adapter.DynamicMappingAdapter;
 import uk.co.brunella.qof.adapter.GeneratorMappingAdapter;
@@ -29,15 +27,15 @@ import uk.co.brunella.qof.mapping.*;
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Internal - OutputParameterRegistrationMappingGenerator is the generator class for output parameter registration.
+ * Internal - generates the code that registers the output parameters of a callable statement.
  */
 public class OutputParameterRegistrationMappingGenerator implements MappingVisitor, NumberMappingVisitor,
         CharacterMappingVisitor, DateTimeMappingVisitor {
 
-    private CodeEmitter co;
+    private MethodGenerator co;
     private Local callableStatement;
 
-    public OutputParameterRegistrationMappingGenerator(CodeEmitter co, Local callableStatement) {
+    public OutputParameterRegistrationMappingGenerator(MethodGenerator co, Local callableStatement) {
         this.co = co;
         this.callableStatement = callableStatement;
     }
@@ -60,18 +58,18 @@ public class OutputParameterRegistrationMappingGenerator implements MappingVisit
         if (mapping.getAdapter() instanceof GeneratorMappingAdapter) {
             ((GeneratorMappingAdapter) mapping.getAdapter()).generateRegisterOutputParameters(mapping, co, callableStatement, sqlIndexes);
         } else if (mapping.getAdapter() instanceof DynamicMappingAdapter) {
-            co.getfield(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
-            co.load_local(callableStatement);
+            co.getField(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
+            co.loadLocal(callableStatement);
             // push indexes
             co.push(sqlIndexes.length);
-            co.newarray(TYPE_int);
+            co.newArray(TYPE_int);
             for (int i = 0; i < sqlIndexes.length; i++) {
                 co.dup();
                 co.push(i);
                 co.push(sqlIndexes[i]);
-                co.array_store(TYPE_int);
+                co.arrayStore(TYPE_int);
             }
-            co.invoke_interface(Type.getType(DynamicMappingAdapter.class), new Signature("registerOutputParameter",
+            co.invokeInterface(Type.getType(DynamicMappingAdapter.class), new Method("registerOutputParameter",
                     "(Ljava/sql/CallableStatement;[I)V"));
         } else {
             throw new RuntimeException("Unsupported adapter type " + mapping.getAdapter());
@@ -133,9 +131,9 @@ public class OutputParameterRegistrationMappingGenerator implements MappingVisit
     }
 
     private void emitRegisterOutputParameter(ResultMapping resultMapping, int sqlType) {
-        co.load_local(callableStatement);
+        co.loadLocal(callableStatement);
         co.push(resultMapping.getSqlIndexes()[0]);
         co.push(sqlType);
-        co.invoke_interface(TYPE_CallableStatement, SIG_registerOutParameter);
+        co.invokeInterface(TYPE_CallableStatement, SIG_registerOutParameter);
     }
 }

@@ -26,16 +26,19 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Helper class to combine partial definitions.
+ * Helper class that combines partial definitions into full definitions.
  */
 class PartialDefinitionCombiner {
 
     /**
-     * Combines partial definitions.
+     * Combines the partial definitions in a list into full definitions.
      *
-     * @param definitionList a list of <code>Definition</code> objects. May contain partial definitions
-     *                       that will be combined
-     * @return a list of containing full definitions
+     * <p>Partial definitions with the same type and group are combined into one definition, ordered by
+     * part number. If the list contains no partial definitions, it is returned unchanged; otherwise
+     * a new list is returned that contains the full definitions followed by the combined definitions.</p>
+     *
+     * @param definitionList a list of {@code Definition} objects, which may contain partial definitions
+     * @return a list containing only full definitions
      * @throws uk.co.brunella.qof.exception.ValidationException if duplicate partial definitions are found
      */
     static List<? extends Definition> combine(List<? extends Definition> definitionList) {

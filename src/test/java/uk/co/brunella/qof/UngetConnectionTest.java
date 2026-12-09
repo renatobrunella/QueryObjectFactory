@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -12,14 +12,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class UngetConnectionTest {
 
     private Connection connection;
     private Queries queries;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         queries = QueryObjectFactory.createQueryObject(Queries.class);
         connection = MockConnectionFactory.getConnection();

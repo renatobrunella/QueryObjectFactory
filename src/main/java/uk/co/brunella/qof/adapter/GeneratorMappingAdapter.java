@@ -18,59 +18,73 @@
  */
 package uk.co.brunella.qof.adapter;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
+import org.objectweb.asm.commons.Method;
+import uk.co.brunella.qof.codegen.MethodGenerator;
+import uk.co.brunella.qof.codegen.Local;
 import uk.co.brunella.qof.mapping.ParameterMapping;
 import uk.co.brunella.qof.mapping.ResultMapping;
 
 /**
- * Interface for generator custom mappers.
+ * Interface for custom mapping adapters that generate bytecode.
+ *
+ * <p>The methods of this interface are called while a query object class is generated. Each method
+ * emits instructions through the given {@link MethodGenerator}; the emitted code is inlined into
+ * the generated query method.</p>
+ *
+ * @see DynamicMappingAdapter
  */
 public interface GeneratorMappingAdapter extends MappingAdapter {
     /**
-     * Method to map the current record of a result set or the result of a callable statement to
-     * an object on the stack. <code>indexes</code> defines the SQL indexes for the result set
-     * to be used in functions such a <code>getInt(index)</code>.
+     * Generates code that reads a value from the current row of a result set or from a callable
+     * statement and leaves it on top of the operand stack.
+     *
+     * <p>{@code indexes} contains the SQL column or parameter indexes to pass to methods such as
+     * {@code getInt(index)}.</p>
      *
      * @param resultMapping the result mapping
-     * @param co            code emitter
-     * @param result        <code>ResultSet</code> or <code>CallableStatement</code> local variable
+     * @param co            the method generator to emit code to
+     * @param result        local variable holding the {@code ResultSet} or {@code CallableStatement}
      * @param indexes       array of SQL indexes
      */
-    void generateFromResult(ResultMapping resultMapping, CodeEmitter co, Local result, int[] indexes);
+    void generateFromResult(ResultMapping resultMapping, MethodGenerator co, Local result, int[] indexes);
 
     /**
-     * Method to map the current record of a result set to an object on the stack.
-     * <code>columns</code> defines the SQL column name for the result set to be used
-     * in functions such a <code>getInt(name)</code>.
+     * Generates code that reads a value from the current row of a result set by column name and
+     * leaves it on top of the operand stack.
+     *
+     * <p>{@code columns} contains the SQL column names to pass to methods such as
+     * {@code getInt(name)}.</p>
      *
      * @param resultMapping the result mapping
-     * @param co            code emitter
-     * @param resultSet     <code>ResultSet</code> local variable
+     * @param co            the method generator to emit code to
+     * @param resultSet     local variable holding the {@code ResultSet}
      * @param columns       array of SQL column names
      */
-    void generateFromResultSet(ResultMapping resultMapping, CodeEmitter co, Local resultSet, String[] columns);
+    void generateFromResultSet(ResultMapping resultMapping, MethodGenerator co, Local resultSet, String[] columns);
 
     /**
-     * Method to map the object on top of the stack to a prepared statement.
-     * <code>indexes</code> defines the SQL index for the prepared statement to be used
-     * in functions such a <code>setInt(index, value)</code>.
+     * Generates code that pops the value on top of the operand stack and sets it as a parameter of
+     * a prepared statement.
+     *
+     * <p>{@code indexes} contains the SQL parameter indexes to pass to methods such as
+     * {@code setInt(index, value)}. If {@code indexOffset} is not {@code null}, the generated code
+     * must add its value to each index.</p>
      *
      * @param parameterMapping  the parameter mapping
-     * @param co                code emitter
-     * @param preparedStatement prepared statement local variable
+     * @param co                the method generator to emit code to
+     * @param preparedStatement local variable holding the {@code PreparedStatement}
      * @param indexes           array of SQL indexes
-     * @param indexOffset       offset to be added to the indexes if not null
+     * @param indexOffset       local {@code int} variable holding an offset to add to the indexes, or {@code null}
      */
-    void generateToPreparedStatement(ParameterMapping parameterMapping, CodeEmitter co, Local preparedStatement, int[] indexes, Local indexOffset);
+    void generateToPreparedStatement(ParameterMapping parameterMapping, MethodGenerator co, Local preparedStatement, int[] indexes, Local indexOffset);
 
     /**
-     * Method to register an output parameter in a callable statement.
+     * Generates code that registers output parameters of a callable statement.
      *
      * @param resultMapping     the result mapping
-     * @param co                code emitter
-     * @param callableStatement callable statement local variable
+     * @param co                the method generator to emit code to
+     * @param callableStatement local variable holding the {@code CallableStatement}
      * @param indexes           array of SQL indexes
      */
-    void generateRegisterOutputParameters(ResultMapping resultMapping, CodeEmitter co, Local callableStatement, int[] indexes);
+    void generateRegisterOutputParameters(ResultMapping resultMapping, MethodGenerator co, Local callableStatement, int[] indexes);
 }

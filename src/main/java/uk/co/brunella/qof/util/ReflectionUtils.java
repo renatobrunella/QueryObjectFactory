@@ -18,7 +18,6 @@
  */
 package uk.co.brunella.qof.util;
 
-import net.sf.cglib.core.Signature;
 import uk.co.brunella.qof.exception.ValidationException;
 
 import java.lang.reflect.*;
@@ -28,7 +27,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Utility class for reflection functionality.
+ * Utility methods for reflection.
  */
 public final class ReflectionUtils {
 
@@ -36,7 +35,7 @@ public final class ReflectionUtils {
     private static final Map<Class<?>, Class<?>> UNBOXED_CLASSES;
 
     static {
-        BOXED_CLASSES = new HashMap<>(8);
+        BOXED_CLASSES = new HashMap<>(16);
         BOXED_CLASSES.put(Byte.class, Byte.TYPE);
         BOXED_CLASSES.put(Short.class, Short.TYPE);
         BOXED_CLASSES.put(Integer.class, Integer.TYPE);
@@ -44,9 +43,10 @@ public final class ReflectionUtils {
         BOXED_CLASSES.put(Boolean.class, Boolean.TYPE);
         BOXED_CLASSES.put(Float.class, Float.TYPE);
         BOXED_CLASSES.put(Double.class, Double.TYPE);
+        BOXED_CLASSES.put(Character.class, Character.TYPE);
         BOXED_CLASSES.put(Void.class, Void.TYPE);
 
-        UNBOXED_CLASSES = new HashMap<>(8);
+        UNBOXED_CLASSES = new HashMap<>(16);
         for (Class<?> boxed : BOXED_CLASSES.keySet()) {
             UNBOXED_CLASSES.put(BOXED_CLASSES.get(boxed), boxed);
         }
@@ -56,11 +56,14 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the getter methods for field names in a specified class.
+     * Returns the chain of getter methods for a chain of field names, starting at the given class.
      *
-     * @param startType  the class
+     * <p>Each getter is looked up in the return type of the previous getter. Getters are public
+     * {@code getXxx()} methods, or {@code isXxx()} methods returning {@code boolean} or {@code Boolean}.</p>
+     *
+     * @param startType  the class in which to look up the first getter
      * @param fieldNames field names
-     * @return getter methods for fields or null
+     * @return getter methods for the fields, or {@code null} if a getter is missing
      */
     public static Method[] findGetters(Class<?> startType, String[] fieldNames) {
         Class<?> type = startType;
@@ -78,11 +81,11 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the getter method for a field name in a specified class.
+     * Returns the getter method for a field name in the given class.
      *
      * @param type      the class
      * @param fieldName field name
-     * @return getter method for a field or null
+     * @return getter method for the field, or {@code null} if there is none
      */
     private static Method findGetter(Class<?> type, String fieldName) {
         try {
@@ -100,11 +103,14 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the setter method for a field name in a specified class.
+     * Returns the setter method for a field name in the given class.
+     *
+     * <p>Methods declared by the class are searched first, then all public methods. The first method
+     * named {@code setXxx} is returned, regardless of its parameters.</p>
      *
      * @param type      the class
      * @param fieldName field name
-     * @return setter method for a field or null
+     * @return setter method for the field, or {@code null} if there is none
      */
     public static Method findSetter(Class<?> type, String fieldName) {
         String setterName = createSetterName(fieldName);
@@ -124,13 +130,14 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the setter method for a field name in a specified class
-     * that uses a parameter of a type in a set.
+     * Returns the public setter method for a field name in the given class whose parameter type is
+     * one of the given types.
      *
      * @param type          the class
      * @param fieldName     field name
-     * @param mappableTypes set of all mappable types
-     * @return setter method for a field or null
+     * @param mappableTypes set of all mappable types, or {@code null} to accept any parameter type
+     *                      (see {@link #findSetter(Class, String)})
+     * @return setter method for the field, or {@code null} if there is none
      */
     public static Method findSetter(Class<?> type, String fieldName, Set<Class<?>> mappableTypes) {
         if (mappableTypes == null) {
@@ -159,10 +166,11 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the collection or map type of a type.
+     * Returns the raw type of a parameterized collection or map type.
      *
      * @param type the type
-     * @return the collection type or null
+     * @return the raw collection or map type, or {@code null} if {@code type} is not a parameterized
+     * collection or map type
      */
     public static Class<?> getCollectionType(Type type) {
         if (type instanceof ParameterizedType) {
@@ -176,10 +184,11 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the array component type of a type.
+     * Returns the component type of an array type.
      *
      * @param type the type
-     * @return the array component type or null
+     * @return the array component type, or {@code null} if {@code type} is not an array type or its
+     * component type is not a class
      */
     public static Class<?> getArrayComponentType(Type type) {
         if (type instanceof Class<?>) {
@@ -197,14 +206,15 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the parameterized type of a collection type.
-     * For example if <code>type</code> is <code>List&lt;String&gt;</code>
-     * this method returns <code>String</code>. If <code>type</code> is
-     * <code>Map&lt;int, String&gt;</code> it returns <code>String</code>.
+     * Returns the element type of a parameterized collection type, or the value type of a
+     * parameterized map type.
+     *
+     * <p>For example, if {@code type} is {@code List<String>}, this method returns {@code String}.
+     * If {@code type} is {@code Map<Integer, String>}, it returns {@code String}.</p>
      *
      * @param type the parameterized type
-     * @return the parameterized type
-     * @throws ValidationException if type is not parameterized
+     * @return the element or value type
+     * @throws ValidationException if {@code type} is not parameterized or has more than two type arguments
      */
     public static Class<?> getCollectionParameterizedType(Type type) {
         if (type instanceof ParameterizedType) {
@@ -223,12 +233,12 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the key type of a parameterized type.
-     * For example if <code>type</code> is <code>Map&lt;int, String&gt;</code>
-     * it returns <code>int</code>.
+     * Returns the key type of a parameterized map type.
+     *
+     * <p>For example, if {@code type} is {@code Map<Integer, String>}, this method returns {@code Integer}.</p>
      *
      * @param type the parameterized type
-     * @return the key type
+     * @return the key type, or {@code null} if {@code type} is not a parameterized type with two type arguments
      */
     public static Class<?> getCollectionParameterizedKeyType(Type type) {
         if (type instanceof ParameterizedType) {
@@ -243,8 +253,8 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the unboxed type of a specified type.
-     * Types that are not boxed are returned unchanged.
+     * Returns the primitive type for a wrapper type.
+     * Other types are returned unchanged.
      *
      * @param type the type
      * @return unboxed type
@@ -255,8 +265,8 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns the boxed type of a specified primitive type.
-     * Types that are not primitive types are returned unchanged.
+     * Returns the wrapper type for a primitive type.
+     * Other types are returned unchanged.
      *
      * @param type the type
      * @return boxed type
@@ -267,25 +277,45 @@ public final class ReflectionUtils {
     }
 
     /**
-     * Returns a method <code>Signature</code> object for a <code>Method</code> parameter.
+     * Returns an ASM {@code org.objectweb.asm.commons.Method} for a reflective {@code Method}.
      *
      * @param method the method
-     * @return a method signature
+     * @return the method name and descriptor
      */
-    public static Signature getMethodSignature(Method method) {
-        return new Signature(method.getName(), org.objectweb.asm.Type.getType(method.getReturnType()),
+    public static org.objectweb.asm.commons.Method getMethodSignature(Method method) {
+        return new org.objectweb.asm.commons.Method(method.getName(), org.objectweb.asm.Type.getType(method.getReturnType()),
                 getTypes(method.getParameterTypes()));
     }
 
     /**
-     * Returns a constructor <code>Signature</code> object for a <code>Constructor</code> parameter.
+     * Returns an ASM {@code org.objectweb.asm.commons.Method} for a reflective {@code Constructor}.
      *
      * @param constructor the constructor
-     * @return a constructor signature
+     * @return the constructor name ({@code <init>}) and descriptor
      */
-    public static Signature getConstructorSignature(Constructor<?> constructor) {
-        return new Signature("<init>", org.objectweb.asm.Type.VOID_TYPE,
+    public static org.objectweb.asm.commons.Method getConstructorSignature(Constructor<?> constructor) {
+        return new org.objectweb.asm.commons.Method("<init>", org.objectweb.asm.Type.VOID_TYPE,
                 getTypes(constructor.getParameterTypes()));
+    }
+
+    /**
+     * Returns the parameter names of a method or constructor. The names are only meaningful
+     * if the class was compiled with {@code -parameters}; otherwise they are
+     * {@code arg0}, {@code arg1}, ...
+     *
+     * @param executable method or constructor
+     * @return parameter names, or {@code null} if the reflected parameters do not match the parameter count
+     */
+    public static String[] getParameterNames(Executable executable) {
+        Parameter[] parameters = executable.getParameters();
+        if (parameters.length != executable.getParameterCount()) {
+            return null;
+        }
+        String[] names = new String[parameters.length];
+        for (int i = 0; i < parameters.length; i++) {
+            names[i] = parameters[i].getName();
+        }
+        return names;
     }
 
     private static org.objectweb.asm.Type[] getTypes(Class<?>[] parameterTypes) {

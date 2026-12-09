@@ -21,25 +21,26 @@ package uk.co.brunella.qof.dialect;
 import uk.co.brunella.qof.Paging;
 
 /**
- * Specifies database specific SQL dialects.
+ * Defines database specific SQL syntax.
  * <p>
- * This interface can be implemented to use database specific
- * SQL syntax for example to implement paging.
+ * Implement this interface to support database specific SQL syntax, which the
+ * code generator currently uses to implement paging. Set the dialect with
+ * {@code QueryObjectFactory.setSQLDialect(SQLDialect)}.
  *
  * @see Paging
  */
 public interface SQLDialect {
 
     /**
-     * Returns a modified SQL select statement that allows limiting
-     * the number of rows returned. This is used to implement paging.
+     * Returns a modified SQL select statement that limits the number of rows returned.
+     * This is used to implement paging.
      *
-     * <p>If <code>hasOffset</code> is true the SQL select statement
-     * that is returned must allow to set an offset as well as the
-     * number of rows.</p>
+     * <p>The returned statement has a {@code ?} parameter for the maximum number of rows.
+     * If {@code hasOffset} is {@code true}, it has an additional {@code ?} parameter for
+     * the offset.</p>
      *
-     * @param sql       the select SQL statement
-     * @param hasOffset true is an offset should be set
+     * @param sql       the SQL select statement
+     * @param hasOffset {@code true} if an offset parameter is required
      * @return the modified SQL statement
      * @see Paging
      * @see #limitParametersBeforeQueryParameters()
@@ -49,28 +50,28 @@ public interface SQLDialect {
     String getLimitString(String sql, boolean hasOffset);
 
     /**
-     * Returns true is the parameters to set the maximum number of rows
-     * and optionally the offset are the first parameters in the
-     * prepared select statement. This is used to implement paging.
+     * Returns {@code true} if the parameters for the maximum number of rows and the
+     * optional offset come before the query parameters in the statement returned by
+     * {@link #getLimitString(String, boolean)}. This is used to implement paging.
      *
-     * @return true if limitation parameters are before the query parameters
+     * @return {@code true} if the limit parameters come before the query parameters
      */
     boolean limitParametersBeforeQueryParameters();
 
     /**
-     * Returns true if the offset needs to be added to maximum number of rows.
+     * Returns {@code true} if the limit parameter must be set to the offset plus the
+     * maximum number of rows, i.e. to the index of the last row rather than a row count.
      * This is used to implement paging.
      *
-     * @return true if offset and maximum number of rows need to added
+     * @return {@code true} if the offset is added to the maximum number of rows
      */
     boolean limitAddOffset();
 
     /**
-     * Returns true if the offset parameter is in front of the maximum
-     * number of rows parameter.
-     * This is used to implement paging.
+     * Returns {@code true} if the offset parameter comes before the parameter for
+     * the maximum number of rows. This is used to implement paging.
      *
-     * @return true if offset is set first
+     * @return {@code true} if the offset parameter comes first
      */
     boolean limitOffsetFirst();
 }

@@ -19,9 +19,12 @@
 package uk.co.brunella.qof.session;
 
 /**
- * The SystemException is thrown by the transaction and session manager to
- * indicate that it has encountered an unexpected error condition that prevents
- * future transaction services from proceeding.
+ * Thrown by session contexts, user transactions and session runners when an
+ * unexpected error occurs, for example when a connection cannot be obtained or
+ * a commit fails.
+ * <p>
+ * Session runners also wrap any exception thrown by the code they execute in a
+ * {@code SystemException}.
  *
  * @since 1.0.0
  */
@@ -41,7 +44,7 @@ public class SystemException extends Exception {
     /**
      * Constructs a SystemException object.
      *
-     * @param cause a Throwable object
+     * @param cause the cause
      * @since 1.0.0
      */
     public SystemException(Throwable cause) {
@@ -62,7 +65,7 @@ public class SystemException extends Exception {
      * Constructs a SystemException object.
      *
      * @param message the error message
-     * @param cause   a Throwable object
+     * @param cause   the cause
      * @since 1.0.0
      */
     public SystemException(String message, Throwable cause) {

@@ -18,7 +18,7 @@
  */
 
 /**
- * Internal package.<!-- --> Provides classes for basic tokenization of SQL queries.
+ * Internal package.<!-- --> Provides the parser for the parameter and result definitions embedded in SQL statements.
  *
  * @since 1.0.0
  */

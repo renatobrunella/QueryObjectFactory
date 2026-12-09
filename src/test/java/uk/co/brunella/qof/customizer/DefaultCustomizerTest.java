@@ -1,6 +1,6 @@
 package uk.co.brunella.qof.customizer;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.BaseQuery;
 import uk.co.brunella.qof.Query;
@@ -9,8 +9,8 @@ import uk.co.brunella.qof.session.UseSessionContext;
 import java.sql.SQLException;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class DefaultCustomizerTest {
 

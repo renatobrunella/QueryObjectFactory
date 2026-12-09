@@ -1,7 +1,7 @@
 package uk.co.brunella.qof.customizer;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.BaseQuery;
 import uk.co.brunella.qof.Query;
@@ -16,7 +16,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.*;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 
 public class CustomizerTest {
@@ -26,7 +26,7 @@ public class CustomizerTest {
     private TestInterface2 testQueries2;
     private TestInterface3 testQueries3;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         QueryObjectFactory.setCustomizer(new TestCustomizer());
         testQueries1 = QueryObjectFactory.createQueryObject(TestInterface1.class);

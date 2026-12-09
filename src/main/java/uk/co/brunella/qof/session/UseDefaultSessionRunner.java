@@ -21,18 +21,17 @@ package uk.co.brunella.qof.session;
 import java.lang.annotation.*;
 
 /**
- * Methods annotated with <code>UseDefaultSessionRunner</code> are
- * are executed by the <code>DefaultSessionRunner</code>.
+ * Specifies that a query object method is executed by a {@code DefaultSessionRunner}.
  *
  * <blockquote><pre>
  * &#64;UseSessionContext(name = "PERSON_CONTEXT")
- * public interface PersonQuery implements BaseQuery {
+ * public interface PersonQuery extends BaseQuery {
  *   &#64;Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%1}")
  *   <b>&#64;UseDefaultSessionRunner</b>
  *   Person getPerson(int id) throws SQLException;
  * }
  * </pre></blockquote>
- * Method <code>getPerson()</code> is annotated with <code>&#64;UseDefaultSessionRunner</code>.
+ * Method {@code getPerson()} is annotated with {@code @UseDefaultSessionRunner}.
  * The code
  * <blockquote><pre>
  * ...
@@ -41,7 +40,7 @@ import java.lang.annotation.*;
  * ...
  * </pre></blockquote>
  * <p>
- * is equivalent to code without annotation like this:
+ * is equivalent to this code without the annotation:
  *
  * <blockquote><pre>
  * ...
@@ -55,10 +54,10 @@ import java.lang.annotation.*;
  * ...
  * </pre></blockquote>
  * <p>
- * Query object classes that have methods annotated with <code>UseDefaultSessionRunner</code>
- * must be annotated with <code>UseSessionContext</code>.
+ * A query object interface with methods annotated with {@code UseDefaultSessionRunner}
+ * must itself be annotated with {@code UseSessionContext}.
  * <p>
- * Session policy and transaction management type can be specified in the annotation.
+ * The session policy and transaction management type can be set in the annotation.
  *
  * @see UseSessionContext
  * @see DefaultSessionRunner
@@ -70,21 +69,21 @@ import java.lang.annotation.*;
 public @interface UseDefaultSessionRunner {
 
     /**
-     * The session policy to be used by the <code>DefaultSessionRunner</code>.
+     * The session policy used by the {@code DefaultSessionRunner}.
      * <p>
-     * The default is <code>CAN_JOIN_EXISTING_SESSION</code>.
+     * The default is {@code CAN_JOIN_EXISTING_SESSION}.
      *
-     * @return session policy
+     * @return the session policy
      * @see SessionPolicy
      */
     SessionPolicy sessionPolicy() default SessionPolicy.CAN_JOIN_EXISTING_SESSION;
 
     /**
-     * The transaction management type to be used by the <code>DefaultSessionRunner</code>.
+     * The transaction management type used by the {@code DefaultSessionRunner}.
      * <p>
-     * The default is <code>NONE</code>.
+     * The default is {@code NONE}.
      *
-     * @return transaction management type
+     * @return the transaction management type
      * @see TransactionManagementType
      */
     TransactionManagementType transactionManagementType() default TransactionManagementType.NONE;

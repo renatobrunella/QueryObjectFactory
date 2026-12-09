@@ -19,7 +19,7 @@
 package uk.co.brunella.qof.dialect;
 
 /**
- * Implements HSQLDB specific SQL syntax.
+ * Implements HSQLDB specific SQL syntax, using {@code top} and {@code limit} for paging.
  */
 public class HSQLDbDialect implements SQLDialect {
 

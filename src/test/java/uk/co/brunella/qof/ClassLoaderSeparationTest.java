@@ -1,10 +1,11 @@
 package uk.co.brunella.qof;
 
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.adapter.DynamicMappingAdapter;
-import uk.co.brunella.qof.util.TestClassLoader;
+import uk.co.brunella.qof.exception.ValidationException;
+import uk.co.brunella.qof.testtools.IsolatingClassLoader;
 
+import java.lang.reflect.InvocationTargetException;
 import java.sql.CallableStatement;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -12,33 +13,56 @@ import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.Set;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * QOF keeps registered mappers (and customizers, dialects and generated classes) per class loader.
+ * Simulates two applications sharing one copy of QOF, e.g. two web applications in a container.
+ */
 public class ClassLoaderSeparationTest {
 
     private static final String ADAPTER_NAME = "testadapter";
 
-    //TODO Classloader works differently since Java 9 and is breaking the build
-    @Ignore
     @Test
-    public void test() throws Exception {
-        // create two separate class loaders
-        ClassLoader cl1 = TestClassLoader.createClassLoader(null);
-        ClassLoader cl2 = TestClassLoader.createClassLoader(null);
+    public void testSameAdapterNameInSeparateClassLoaders() throws Exception {
+        ClassLoader classLoader1 = new IsolatingClassLoader(ClassLoaderSeparationTest.class);
+        ClassLoader classLoader2 = new IsolatingClassLoader(ClassLoaderSeparationTest.class);
 
-        // load the factory classes
-        Class<?> dao1Class = cl1.loadClass(Dao1Factory.class.getName());
-        Class<?> dao2Class = cl2.loadClass(Dao2Factory.class.getName());
+        Class<?> dao1FactoryClass = classLoader1.loadClass(Dao1Factory.class.getName());
+        Class<?> dao2FactoryClass = classLoader2.loadClass(Dao2Factory.class.getName());
 
-        // create the objects - both use the same adapter name but have their own class loader
-        assertNotNull(dao1Class.getDeclaredConstructor().newInstance());
-        assertNotNull(dao2Class.getDeclaredConstructor().newInstance());
+        // the factories are isolated, QOF itself is shared
+        assertSame(classLoader1, dao1FactoryClass.getClassLoader());
+        assertSame(classLoader2, dao2FactoryClass.getClassLoader());
+        assertSame(QueryObjectFactory.class, classLoader1.loadClass(QueryObjectFactory.class.getName()));
+        assertSame(QueryObjectFactory.class, classLoader2.loadClass(QueryObjectFactory.class.getName()));
+
+        // both register the same adapter name and create a query object using it
+        Object dao1Factory = dao1FactoryClass.getDeclaredConstructor().newInstance();
+        Object dao2Factory = dao2FactoryClass.getDeclaredConstructor().newInstance();
+        assertSame(classLoader1, dao1FactoryClass.getField("dao").get(dao1Factory).getClass().getClassLoader());
+        assertSame(classLoader2, dao2FactoryClass.getField("dao").get(dao2Factory).getClass().getClassLoader());
+    }
+
+    @Test
+    public void testSameAdapterNameTwiceInOneClassLoaderFails() throws Exception {
+        Class<?> dao1FactoryClass = new IsolatingClassLoader(ClassLoaderSeparationTest.class).loadClass(Dao1Factory.class.getName());
+        dao1FactoryClass.getDeclaredConstructor().newInstance();
+        try {
+            dao1FactoryClass.getDeclaredConstructor().newInstance();
+            fail("registering the same adapter name twice in one class loader should fail");
+        } catch (InvocationTargetException e) {
+            assertTrue(e.getCause() instanceof ValidationException);
+            assertEquals("Type " + ADAPTER_NAME + " already registered", e.getCause().getMessage());
+        }
     }
 
     public static class Dao1Factory {
+        public final Dao dao;
+
         public Dao1Factory() {
             QueryObjectFactory.registerMapper(ADAPTER_NAME, new TestAdapter());
-            QueryObjectFactory.createQueryObject(Dao.class);
+            dao = QueryObjectFactory.createQueryObject(Dao.class);
         }
 
         public interface Dao extends BaseQuery {
@@ -48,9 +72,11 @@ public class ClassLoaderSeparationTest {
     }
 
     public static class Dao2Factory {
+        public final Dao dao;
+
         public Dao2Factory() {
             QueryObjectFactory.registerMapper(ADAPTER_NAME, new TestAdapter());
-            QueryObjectFactory.createQueryObject(Dao.class);
+            dao = QueryObjectFactory.createQueryObject(Dao.class);
         }
 
         public interface Dao extends BaseQuery {

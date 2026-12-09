@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -12,7 +12,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class SimpleCallTest {
 
@@ -20,7 +20,7 @@ public class SimpleCallTest {
     private CallQueries callQueries;
     List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         callQueries = QueryObjectFactory.createQueryObject(CallQueries.class);
         connection = MockConnectionFactory.getConnection();

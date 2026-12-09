@@ -1,6 +1,6 @@
 package uk.co.brunella.qof.session;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.LoggingDelegationProxy;
 import uk.co.brunella.qof.testtools.LoggingDelegationProxyFactory;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
@@ -10,7 +10,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultSessionConnectionHandlerTest {
 

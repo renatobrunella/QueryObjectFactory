@@ -18,7 +18,7 @@
  */
 
 /**
- * Provides classes, interfaces and annotations for creation and definition of query classes.
+ * Provides the factory, interfaces and annotations to define query interfaces or classes and create query objects from them.
  *
  * @since 1.0.0
  */

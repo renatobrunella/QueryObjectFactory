@@ -18,7 +18,7 @@
  */
 
 /**
- * Internal package.<!-- --> Provides classes for mappers of parameters and results.
+ * Internal package.<!-- --> Provides the mappings between query method parameters and results and SQL statements.
  *
  * @since 1.0.0
  */

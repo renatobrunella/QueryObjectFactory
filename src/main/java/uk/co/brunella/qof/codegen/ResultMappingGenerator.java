@@ -18,34 +18,31 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.Method;
 import uk.co.brunella.qof.adapter.DynamicMappingAdapter;
 import uk.co.brunella.qof.adapter.GeneratorMappingAdapter;
 import uk.co.brunella.qof.mapping.*;
 import uk.co.brunella.qof.util.ReflectionUtils;
 
-import java.lang.reflect.Method;
 
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Internal - ResultMappingGenerator is the generator class for result mappings.
+ * Internal - generates the code that maps the results of a query to Java objects.
  */
 public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisitor, CharacterMappingVisitor,
         DateTimeMappingVisitor {
 
-    private CodeEmitter co;
+    private MethodGenerator co;
     private Local resultSetOrCallableStatement;
     private Local result;
     private Local mapKey;
     private boolean constructorMappings;
     private Local[] constructorParameters;
 
-    public ResultMappingGenerator(CodeEmitter co, Local resultSetOrCallableStatement, Local result, Local mapKey,
+    public ResultMappingGenerator(MethodGenerator co, Local resultSetOrCallableStatement, Local result, Local mapKey,
                                   boolean constructorMappings, Local[] constructorParameters) {
         this.co = co;
         this.resultSetOrCallableStatement = resultSetOrCallableStatement;
@@ -99,8 +96,8 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
         generateResultMapping(mapping, TYPE_boolean, SIG_getBoolean, SIG_getBooleanNamed);
     }
 
-    private void generateResultMapping(ResultMapping mapping, Type primitiveType, Signature signatureGet,
-                                       Signature signatureGetNamed) {
+    private void generateResultMapping(ResultMapping mapping, Type primitiveType, Method signatureGet,
+                                       Method signatureGetNamed) {
         if ((constructorMappings && mapping.getConstructorParameter() == null)
                 || (!constructorMappings && mapping.getConstructorParameter() != null)) {
             return;
@@ -108,7 +105,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
 
         int sqlIndex = getSqlIndex(mapping);
         String sqlColumn = getSqlColumn(mapping);
-        Method setter = mapping.getSetter();
+        java.lang.reflect.Method setter = mapping.getSetter();
         Class<?> type = mapping.getType();
         Local localResult = null;
 
@@ -118,7 +115,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
             } else {
                 type = mapping.getStaticFactoryMethod().getParameterTypes()[mapping.getConstructorParameter() - 1];
             }
-            localResult = co.make_local(Type.getType(type));
+            localResult = co.makeLocal("result", Type.getType(type));
             constructorParameters[mapping.getConstructorParameter() - 1] = localResult;
         } else {
             if (mapping.isMapKey()) {
@@ -130,62 +127,62 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
 
         if (!type.isPrimitive()) {
             // --------
-            Local localValue = co.make_local(primitiveType);
-            Label labelWasNull = co.make_label();
-            Label labelEnd = co.make_label();
-            co.load_local(resultSetOrCallableStatement);
+            Local localValue = co.makeLocal("value", primitiveType);
+            Label labelWasNull = co.newLabel();
+            Label labelEnd = co.newLabel();
+            co.loadLocal(resultSetOrCallableStatement);
             if (sqlColumn == null) {
                 co.push(sqlIndex);
-                co.invoke_interface(resultSetOrCallableStatement.getType(), signatureGet);
+                co.invokeInterface(resultSetOrCallableStatement.getType(), signatureGet);
             } else {
                 co.push(sqlColumn);
-                co.invoke_interface(resultSetOrCallableStatement.getType(), signatureGetNamed);
+                co.invokeInterface(resultSetOrCallableStatement.getType(), signatureGetNamed);
             }
-            co.store_local(localValue);
-            co.load_local(resultSetOrCallableStatement);
-            co.invoke_interface(resultSetOrCallableStatement.getType(), SIG_wasNull);
-            co.if_jump(CodeEmitter.NE, labelWasNull);
+            co.storeLocal(localValue);
+            co.loadLocal(resultSetOrCallableStatement);
+            co.invokeInterface(resultSetOrCallableStatement.getType(), SIG_wasNull);
+            co.ifZCmp(MethodGenerator.NE, labelWasNull);
 
             if (setter != null) {
-                co.load_local(localResult);
-                co.load_local(localValue);
+                co.loadLocal(localResult);
+                co.loadLocal(localValue);
                 EmitUtils.boxUsingValueOf(co, primitiveType);
-                co.invoke_virtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
+                co.invokeVirtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
                 co.goTo(labelEnd);
 
                 co.mark(labelWasNull);
-                co.load_local(localResult);
-                co.aconst_null();
-                co.invoke_virtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
+                co.loadLocal(localResult);
+                co.aconstNull();
+                co.invokeVirtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
             } else {
-                co.load_local(localValue);
+                co.loadLocal(localValue);
                 EmitUtils.boxUsingValueOf(co, primitiveType);
-                co.store_local(localResult);
+                co.storeLocal(localResult);
                 co.goTo(labelEnd);
 
                 co.mark(labelWasNull);
-                co.aconst_null();
-                co.store_local(localResult);
+                co.aconstNull();
+                co.storeLocal(localResult);
             }
             co.mark(labelEnd);
         } else {
             // it's an int, etc
             // ... = getInt(index);
             if (setter != null) {
-                co.load_local(localResult);
+                co.loadLocal(localResult);
             }
-            co.load_local(resultSetOrCallableStatement);
+            co.loadLocal(resultSetOrCallableStatement);
             if (sqlColumn == null) {
                 co.push(sqlIndex);
-                co.invoke_interface(resultSetOrCallableStatement.getType(), signatureGet);
+                co.invokeInterface(resultSetOrCallableStatement.getType(), signatureGet);
             } else {
                 co.push(sqlColumn);
-                co.invoke_interface(resultSetOrCallableStatement.getType(), signatureGetNamed);
+                co.invokeInterface(resultSetOrCallableStatement.getType(), signatureGetNamed);
             }
             if (setter != null) {
-                co.invoke_virtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
+                co.invokeVirtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
             } else {
-                co.store_local(localResult);
+                co.storeLocal(localResult);
             }
         }
     }
@@ -224,22 +221,22 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
         // Character c = (s == null) || (s.length() == 0) ? null :
         // Character.valueOf(s.charAt(0));
         // char c = (s == null) || (s.length() == 0) ? 0 : s.charAt(0);
-        Local localValue = co.make_local(TYPE_String);
-        co.store_local(localValue);
+        Local localValue = co.makeLocal("value", TYPE_String);
+        co.storeLocal(localValue);
 
-        Label labelNull = co.make_label();
-        Label labelEnd = co.make_label();
+        Label labelNull = co.newLabel();
+        Label labelEnd = co.newLabel();
 
-        co.load_local(localValue);
-        co.ifnull(labelNull);
-        co.load_local(localValue);
-        co.invoke_virtual(TYPE_String, new Signature("length", "()I"));
-        co.if_jump(CodeEmitter.EQ, labelNull);
-        co.load_local(localValue);
+        co.loadLocal(localValue);
+        co.ifNull(labelNull);
+        co.loadLocal(localValue);
+        co.invokeVirtual(TYPE_String, new Method("length", "()I"));
+        co.ifZCmp(MethodGenerator.EQ, labelNull);
+        co.loadLocal(localValue);
         co.push(0);
-        co.invoke_virtual(TYPE_String, new Signature("charAt", "(I)C"));
+        co.invokeVirtual(TYPE_String, new Method("charAt", "(I)C"));
         if (!type.isPrimitive()) {
-            co.invoke_static(TYPE_Character, new Signature("valueOf", "(C)Ljava/lang/Character;"));
+            co.invokeStatic(TYPE_Character, new Method("valueOf", "(C)Ljava/lang/Character;"));
         }
         co.goTo(labelEnd);
 
@@ -247,7 +244,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
         if (type.isPrimitive()) {
             co.push(0);
         } else {
-            co.aconst_null();
+            co.aconstNull();
         }
         co.mark(labelEnd);
 
@@ -258,19 +255,19 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
         // ... = getString(index);
         if (mapping.getSetter() != null) {
             if (mapping.isMapKey()) {
-                co.load_local(mapKey);
+                co.loadLocal(mapKey);
             } else {
-                co.load_local(result);
+                co.loadLocal(result);
             }
         }
-        co.load_local(resultSetOrCallableStatement);
+        co.loadLocal(resultSetOrCallableStatement);
         String sqlColumn = getSqlColumn(mapping);
         if (sqlColumn == null) {
             co.push(getSqlIndex(mapping));
-            co.invoke_interface(resultSetOrCallableStatement.getType(), SIG_getString);
+            co.invokeInterface(resultSetOrCallableStatement.getType(), SIG_getString);
         } else {
             co.push(sqlColumn);
-            co.invoke_interface(resultSetOrCallableStatement.getType(), SIG_getStringNamed);
+            co.invokeInterface(resultSetOrCallableStatement.getType(), SIG_getStringNamed);
         }
     }
 
@@ -283,7 +280,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
             } else {
                 type = mapping.getStaticFactoryMethod().getParameterTypes()[mapping.getConstructorParameter() - 1];
             }
-            localResult = co.make_local(Type.getType(type));
+            localResult = co.makeLocal("result", Type.getType(type));
             constructorParameters[mapping.getConstructorParameter() - 1] = localResult;
         } else {
             if (mapping.isMapKey()) {
@@ -292,11 +289,11 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
                 localResult = result;
             }
         }
-        Method setter = mapping.getSetter();
+        java.lang.reflect.Method setter = mapping.getSetter();
         if (setter != null) {
-            co.invoke_virtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
+            co.invokeVirtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
         } else {
-            co.store_local(localResult);
+            co.storeLocal(localResult);
         }
     }
 
@@ -314,7 +311,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
         generateParameterMapping(mapping, TYPE_sqlTimestamp, SIG_getTimestamp, SIG_getTimestampNamed);
     }
 
-    private void generateParameterMapping(AbstractDateTimeMapping mapping, Type sqlType, Signature sqlTypeGet, Signature sqlTypeGetNamed) {
+    private void generateParameterMapping(AbstractDateTimeMapping mapping, Type sqlType, Method sqlTypeGet, Method sqlTypeGetNamed) {
         if ((constructorMappings && mapping.getConstructorParameter() == null)
                 || (!constructorMappings && mapping.getConstructorParameter() != null)) {
             return;
@@ -328,7 +325,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
             } else {
                 type = mapping.getStaticFactoryMethod().getParameterTypes()[mapping.getConstructorParameter() - 1];
             }
-            localResult = co.make_local(Type.getType(type));
+            localResult = co.makeLocal("result", Type.getType(type));
             constructorParameters[mapping.getConstructorParameter() - 1] = localResult;
         } else {
             if (mapping.isMapKey()) {
@@ -338,51 +335,51 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
             }
         }
 
-        Method setter = mapping.getSetter();
+        java.lang.reflect.Method setter = mapping.getSetter();
 
         // ... = getDate(index);
         if (setter != null) {
             if (mapping.isMapKey()) {
-                co.load_local(mapKey);
+                co.loadLocal(mapKey);
             } else {
-                co.load_local(localResult);
+                co.loadLocal(localResult);
             }
         }
-        co.load_local(resultSetOrCallableStatement);
+        co.loadLocal(resultSetOrCallableStatement);
         String sqlColumn = getSqlColumn(mapping);
         if (sqlColumn == null) {
             co.push(getSqlIndex(mapping));
-            co.invoke_interface(resultSetOrCallableStatement.getType(), sqlTypeGet);
+            co.invokeInterface(resultSetOrCallableStatement.getType(), sqlTypeGet);
         } else {
             co.push(sqlColumn);
-            co.invoke_interface(resultSetOrCallableStatement.getType(), sqlTypeGetNamed);
+            co.invokeInterface(resultSetOrCallableStatement.getType(), sqlTypeGetNamed);
         }
         // convert java.sql.Date to java.util.Date
-        Local date = co.make_local(sqlType);
-        co.store_local(date);
-        Label labelNull = co.make_label();
-        Label labelEnd = co.make_label();
-        co.load_local(date);
-        co.ifnull(labelNull);
+        Local date = co.makeLocal("date", sqlType);
+        co.storeLocal(date);
+        Label labelNull = co.newLabel();
+        Label labelEnd = co.newLabel();
+        co.loadLocal(date);
+        co.ifNull(labelNull);
 
-        co.new_instance(TYPE_Date);
+        co.newInstance(TYPE_Date);
         co.dup();
-        co.load_local(date);
-        co.invoke_virtual(sqlType, SIG_getTimeLong);
-        co.invoke_constructor(TYPE_Date, new Signature("<init>", "(J)V"));
+        co.loadLocal(date);
+        co.invokeVirtual(sqlType, SIG_getTimeLong);
+        co.invokeConstructor(TYPE_Date, new Method("<init>", "(J)V"));
         co.goTo(labelEnd);
 
         co.mark(labelNull);
-        co.aconst_null();
+        co.aconstNull();
 
         co.mark(labelEnd);
         if (setter != null) {
-            co.invoke_virtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
+            co.invokeVirtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
         } else {
             if (mapping.isMapKey()) {
-                co.store_local(mapKey);
+                co.storeLocal(mapKey);
             } else {
-                co.store_local(localResult);
+                co.storeLocal(localResult);
             }
         }
     }
@@ -395,7 +392,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
 
         int[] sqlIndexes = mapping.getSqlIndexes();
         String[] sqlColumns = mapping.getSqlColumns();
-        Method setter = mapping.getSetter();
+        java.lang.reflect.Method setter = mapping.getSetter();
         Class<?> type = mapping.getType();
         Local localResult;
 
@@ -405,7 +402,7 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
             } else {
                 type = mapping.getStaticFactoryMethod().getParameterTypes()[mapping.getConstructorParameter() - 1];
             }
-            localResult = co.make_local(Type.getType(type));
+            localResult = co.makeLocal("result", Type.getType(type));
             constructorParameters[mapping.getConstructorParameter() - 1] = localResult;
         } else {
             if (mapping.isMapKey()) {
@@ -417,9 +414,9 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
 
         if (setter != null) {
             if (mapping.isMapKey()) {
-                co.load_local(mapKey);
+                co.loadLocal(mapKey);
             } else {
-                co.load_local(localResult);
+                co.loadLocal(localResult);
             }
         }
         if (mapping.getAdapter() instanceof GeneratorMappingAdapter) {
@@ -431,57 +428,57 @@ public class ResultMappingGenerator implements MappingVisitor, NumberMappingVisi
             // type check of the result
             if (mapping.isMapKey()) {
                 if (!mapping.getMapKeyType().isPrimitive()) {
-                    co.checkcast(Type.getType(mapping.getMapKeyType()));
+                    co.checkCast(Type.getType(mapping.getMapKeyType()));
                 }
             } else {
                 if (!type.isPrimitive()) {
-                    co.checkcast(Type.getType(type));
+                    co.checkCast(Type.getType(type));
                 }
             }
         } else if (mapping.getAdapter() instanceof DynamicMappingAdapter) {
-            co.getfield(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
-            co.load_local(resultSetOrCallableStatement);
+            co.getField(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
+            co.loadLocal(resultSetOrCallableStatement);
             if (sqlColumns != null) {
                 // push columns
                 co.push(sqlColumns.length);
-                co.newarray(TYPE_String);
+                co.newArray(TYPE_String);
                 for (int i = 0; i < sqlColumns.length; i++) {
                     co.dup();
                     co.push(i);
                     co.push(sqlColumns[i]);
-                    co.array_store(TYPE_String);
+                    co.arrayStore(TYPE_String);
                 }
-                co.invoke_interface(Type.getType(DynamicMappingAdapter.class), new Signature("get",
+                co.invokeInterface(Type.getType(DynamicMappingAdapter.class), new Method("get",
                         "(Ljava/sql/ResultSet;[Ljava/lang/String;)Ljava/lang/Object;"));
             } else {
                 // push indexes
                 co.push(sqlIndexes.length);
-                co.newarray(TYPE_int);
+                co.newArray(TYPE_int);
                 for (int i = 0; i < sqlIndexes.length; i++) {
                     co.dup();
                     co.push(i);
                     co.push(sqlIndexes[i]);
-                    co.array_store(TYPE_int);
+                    co.arrayStore(TYPE_int);
                 }
                 // either get from a ResultSet or CallableStatement
-                co.invoke_interface(Type.getType(DynamicMappingAdapter.class), new Signature("get",
+                co.invokeInterface(Type.getType(DynamicMappingAdapter.class), new Method("get",
                         "(" + resultSetOrCallableStatement.getType().getDescriptor() + "[I)Ljava/lang/Object;"));
             }
             if (mapping.isMapKey()) {
-                co.checkcast(Type.getType(mapping.getMapKeyType()));
+                co.checkCast(Type.getType(mapping.getMapKeyType()));
             } else {
-                co.checkcast(Type.getType(type));
+                co.checkCast(Type.getType(type));
             }
         } else {
             throw new RuntimeException("Unsupported adapter type " + mapping.getAdapter());
         }
         if (setter != null) {
-            co.invoke_virtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
+            co.invokeVirtual(Type.getType(setter.getDeclaringClass()), ReflectionUtils.getMethodSignature(setter));
         } else {
             if (mapping.isMapKey()) {
-                co.store_local(mapKey);
+                co.storeLocal(mapKey);
             } else {
-                co.store_local(localResult);
+                co.storeLocal(localResult);
             }
         }
     }

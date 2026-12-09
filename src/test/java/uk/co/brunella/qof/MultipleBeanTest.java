@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -9,7 +9,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class MultipleBeanTest {
 
@@ -17,7 +17,7 @@ public class MultipleBeanTest {
     Queries queries;
     List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         queries = QueryObjectFactory.createQueryObject(Queries.class);
         connection = MockConnectionFactory.getConnection();
@@ -66,8 +66,8 @@ public class MultipleBeanTest {
         try {
             queries.insert2(bean);
             fail("should throw an exception");
-        } catch (NullPointerException e) {
-            assertNull(e.getMessage());
+        } catch (NullPointerException expected) {
+            // expected - message content is JDK specific (helpful NPE messages since Java 14)
         }
     }
 

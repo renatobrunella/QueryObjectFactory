@@ -18,7 +18,7 @@
  */
 
 /**
- * Internal package.<!-- --> Provides code generation classes using cglib/asm
+ * Internal package.<!-- --> Provides the classes that generate query object implementations with ASM.
  *
  * @since 1.0.0
  */

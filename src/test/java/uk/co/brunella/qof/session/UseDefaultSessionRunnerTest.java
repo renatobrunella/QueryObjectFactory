@@ -1,9 +1,9 @@
 package uk.co.brunella.qof.session;
 
 import org.hsqldb.jdbc.JDBCDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.BaseQuery;
 import uk.co.brunella.qof.Insert;
 import uk.co.brunella.qof.Query;
@@ -14,8 +14,8 @@ import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 public class UseDefaultSessionRunnerTest {
 
@@ -29,7 +29,7 @@ public class UseDefaultSessionRunnerTest {
         return new DataSourceWrapper(ds);
     }
 
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         dataSource = createDataSource();
         MockInitialContextFactory.register();
@@ -39,7 +39,7 @@ public class UseDefaultSessionRunnerTest {
         }
     }
 
-    @After
+    @AfterEach
     public void tearDown() throws Exception {
         MockContext.getInstance().unbind("datasource");
         try (Statement stmt = dataSource.getConnection().createStatement()) {
@@ -58,6 +58,8 @@ public class UseDefaultSessionRunnerTest {
         assertEquals(0, dao.numberOfItemsInteger().intValue());
         dao.insertItem(1, "Iten 1");
         assertEquals(1, dao.numberOfItemsInt());
+        // primitive char result through the session runner
+        assertEquals('I', dao.firstLetter(1));
 
         SessionContextFactory.removeContext();
     }
@@ -151,6 +153,10 @@ public class UseDefaultSessionRunnerTest {
 
     @UseSessionContext()
     public interface DaoInterfaceDefaultContextNoTM extends BaseQuery {
+
+        @Query(sql = "select substring(name, 1, 1) letter {char%%} from test where id = {%1}")
+        @UseDefaultSessionRunner(sessionPolicy = SessionPolicy.CAN_JOIN_EXISTING_SESSION)
+        char firstLetter(int id) throws SystemException;
 
         @Query(sql = "select count(*) num {int%%} from test")
         @UseDefaultSessionRunner(sessionPolicy = SessionPolicy.CAN_JOIN_EXISTING_SESSION)

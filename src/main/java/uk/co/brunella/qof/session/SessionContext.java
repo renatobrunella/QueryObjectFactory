@@ -21,16 +21,14 @@ package uk.co.brunella.qof.session;
 import java.sql.Connection;
 
 /**
- * Defines methods for session handling.
- * <p>
- * This includes methods to start and stop a session as well as retrieving the
- * current database connection and user transaction.
+ * Manages sessions: starting and stopping them, and providing access to the
+ * current session's database connection and user transaction.
  *
- * <p>A session context is created by a session context factory.</p>
- * <p>A session context creates a separate session for each calling thread.
- * Therefore session can not be shared between sessions.</p>
+ * <p>Session contexts are created by the {@code SessionContextFactory}.</p>
+ * <p>A session context holds a separate session for each thread, so a session
+ * cannot be shared between threads.</p>
  *
- * <p>A <code>SessionContext</code> can be used in the following way:</p>
+ * <p>A {@code SessionContext} can be used as follows:</p>
  *
  * <blockquote><pre>
  * // get the default session context
@@ -69,27 +67,32 @@ public interface SessionContext {
     String DEFAULT_CONTEXT_NAME = "DEFAULT_CONTEXT";
 
     /**
-     * This method starts a session.
+     * Starts a new session for the calling thread.
      * <p>
-     * It creates a new session for the calling thread and assigns a
-     * database connection to it and it creates a new transaction.
+     * Obtains a database connection from the data source and creates a user
+     * transaction for the session. The transaction is not begun; call
+     * {@code getUserTransaction().begin()} to begin it.
      * <p>
-     * It must be called by the calling thread before any other method
-     * of this session context can be called.
+     * The calling thread must call this method before any other method of
+     * this session context.
      *
-     * @throws SystemException       Thrown if an unexpected error condition occurs
-     * @throws IllegalStateException Thrown if the session is already started
+     * @throws SystemException       if an unexpected error occurs, for example if
+     *                               no connection can be obtained
+     * @throws IllegalStateException if a session is already running in the calling thread
      * @since 1.0.0
      */
     void startSession() throws SystemException;
 
     /**
-     * This method stops a session.
+     * Stops the session of the calling thread.
      * <p>
-     * It closes the database connection of the session owned by the calling thread.
+     * Closes the session's database connection. If the session was joined
+     * (see {@link SessionPolicy}), the session stays open until every
+     * participant that started or joined it has called this method.
      *
-     * @throws SystemException       Thrown if an unexpected error condition occurs
-     * @throws IllegalStateException Thrown if the session is already stopped
+     * @throws SystemException       if an unexpected error occurs, for example if
+     *                               the connection cannot be closed
+     * @throws IllegalStateException if no session is running in the calling thread
      * @since 1.0.0
      */
     void stopSession() throws SystemException;
@@ -99,7 +102,7 @@ public interface SessionContext {
      * thread.
      *
      * @return the current user transaction
-     * @throws IllegalStateException Thrown if the session is not started
+     * @throws IllegalStateException if no session is running in the calling thread
      * @since 1.0.0
      */
     UserTransaction getUserTransaction();
@@ -109,7 +112,7 @@ public interface SessionContext {
      * thread.
      *
      * @return the current connection
-     * @throws IllegalStateException Thrown if the session is not started
+     * @throws IllegalStateException if no session is running in the calling thread
      * @since 1.0.0
      */
     Connection getConnection();

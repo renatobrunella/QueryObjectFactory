@@ -21,23 +21,21 @@ package uk.co.brunella.qof.session;
 import java.lang.annotation.*;
 
 /**
- * Specifies that the connection of the query object should be acquired from
- * a session context.
+ * Specifies that a query object gets its connection from a session context.
  * <p>
- * It allows to specify a session context name that is used in the implementation
- * of the <code>getConnection()</code> method in the query object.
+ * The annotation names the session context that the query object's generated
+ * {@code getConnection()} method uses.
  *
  * <blockquote><pre>
  * &#64;UseSessionContext(name = "PERSON_CONTEXT")
- * public interface PersonQuery implements BaseQuery {
+ * public interface PersonQuery extends BaseQuery {
  *   &#64;Query(sql = "select id {%%.id,%%*}, name {%%.name} from person where id = {%1}")
  *   Map&lt;Integer, Person&gt; getPerson(int id);
  * }
  * </pre></blockquote>
  *
  * <p>This specifies that the session context with the name "PERSON_CONTEXT"
- * should be used. The implementation of <code>getConnection()</code> will look
- * similar to this:
+ * is used. The generated {@code getConnection()} method looks similar to this:
  *
  * <blockquote><pre>
  * public Connection getConnection() {
@@ -54,11 +52,11 @@ import java.lang.annotation.*;
 @Documented
 public @interface UseSessionContext {
     /**
-     * This is the session context name
+     * The name of the session context.
      * <p>
-     * It defaults to the default session context name.
+     * Defaults to {@link SessionContext#DEFAULT_CONTEXT_NAME}.
      *
-     * @return session context name
+     * @return the session context name
      */
     String name() default SessionContext.DEFAULT_CONTEXT_NAME;
 }

@@ -25,18 +25,18 @@ import java.sql.Clob;
 import java.sql.SQLException;
 
 /**
- * ClobReader is a helper class to read data from <code>Clob</code>s to a string.
+ * Helper class that reads the content of a {@code Clob} into a string.
  *
  * @see Clob
  */
 public class ClobReader {
 
     /**
-     * Reads data from a clob.
+     * Reads the content of a clob.
      *
      * @param clob the clob
-     * @return the clob data as string
-     * @throws SQLException an error occurred
+     * @return the clob content as a string
+     * @throws SQLException if the clob cannot be accessed
      * @see Clob
      */
     public static String readClob(Clob clob) throws SQLException {

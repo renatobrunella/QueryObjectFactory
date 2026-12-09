@@ -1,8 +1,8 @@
 package uk.co.brunella.qof.session;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.LoggingDelegationProxy;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -14,17 +14,17 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.logging.Logger;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class JndiSessionContextTest {
 
-    @Before
+    @BeforeEach
     public void setUp() {
         MockInitialContextFactory.register();
         MockContext.getInstance().bind("datasource", new MockDataSource());
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         MockContext.getInstance().unbind("datasource");
     }
@@ -226,5 +226,26 @@ public class JndiSessionContextTest {
             return null;
         }
 
+    }
+
+    @Test
+    public void testConfiguringExistingContextAsOtherKindFails() {
+        String contextName = getClass().getName() + ".kindMismatch";
+        SessionContextFactory.removeContext(contextName);
+        SessionContextFactory.setJndiDataSource(contextName, "datasource", null, TransactionManagementType.CONTAINER);
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> SessionContextFactory.setDataSource(contextName, null));
+        assertEquals("Session context " + contextName + " already exists as a JNDI data source context and "
+                + "cannot be configured as a data source context; remove it first", e.getMessage());
+        // common settings work for both kinds
+        SessionContextFactory.setAutoCommitPolicy(contextName, false);
+
+        SessionContextFactory.removeContext(contextName);
+        SessionContextFactory.getContext(contextName);
+        e = assertThrows(IllegalStateException.class, () -> SessionContextFactory.setJndiDataSource(contextName,
+                "datasource", null, TransactionManagementType.CONTAINER));
+        assertEquals("Session context " + contextName + " already exists as a data source context and "
+                + "cannot be configured as a JNDI data source context; remove it first", e.getMessage());
+        SessionContextFactory.removeContext(contextName);
     }
 }

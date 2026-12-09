@@ -1,13 +1,13 @@
 package uk.co.brunella.qof.session;
 
 import org.hsqldb.jdbc.JDBCDataSource;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.sql.SQLException;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultUserTransactionTest {
 
@@ -21,7 +21,7 @@ public class DefaultUserTransactionTest {
         return ds;
     }
 
-    @Before
+    @BeforeEach
     public void setUp() throws SQLException {
         trx = new SessionContextFactory.DefaultUserTransaction(new SessionContextFactory.Session(), createDataSource().getConnection());
     }

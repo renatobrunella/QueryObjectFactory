@@ -1,7 +1,9 @@
 package uk.co.brunella.qof.dialect;
 
 /**
- * Implements default SQL syntax.
+ * Default SQL dialect used when no dialect is set.
+ * <p>
+ * This dialect does not support paging: all methods throw a {@code RuntimeException}.
  */
 public class DefaultDialect implements SQLDialect {
 

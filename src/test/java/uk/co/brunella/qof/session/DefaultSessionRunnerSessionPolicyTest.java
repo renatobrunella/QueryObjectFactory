@@ -1,9 +1,9 @@
 package uk.co.brunella.qof.session;
 
 import org.hsqldb.jdbc.JDBCDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.io.PrintWriter;
@@ -13,7 +13,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.logging.Logger;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultSessionRunnerSessionPolicyTest {
 
@@ -25,7 +25,7 @@ public class DefaultSessionRunnerSessionPolicyTest {
         return new DataSourceWrapper(ds);
     }
 
-    @Before
+    @BeforeEach
     public void setUp() throws Exception {
         MockInitialContextFactory.register();
         MockContext.getInstance().bind("datasource", createDataSource());
@@ -34,7 +34,7 @@ public class DefaultSessionRunnerSessionPolicyTest {
         }
     }
 
-    @After
+    @AfterEach
     public void tearDown() throws Exception {
         MockContext.getInstance().unbind("datasource");
         try (Statement stmt = createDataSource().getConnection().createStatement()) {

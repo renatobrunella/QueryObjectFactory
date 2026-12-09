@@ -18,28 +18,29 @@
  */
 package uk.co.brunella.qof.customizer;
 
-import net.sf.cglib.core.ClassEmitter;
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Constants;
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.commons.Method;
+import uk.co.brunella.qof.codegen.MethodGenerator;
+import uk.co.brunella.qof.codegen.ClassGenerator;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.session.SessionContextFactory;
+import uk.co.brunella.qof.session.SessionContext;
 import uk.co.brunella.qof.session.UseSessionContext;
 
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Provides the implementation of a ConnectionFactoryCustomizer to use the
- * SessionContextFactory.
+ * {@code ConnectionFactoryCustomizer} that obtains the connection from a session context.
  * <p>
- * This customizer implements <code>getConnection()</code> and
- * <code>setConnection()</code> methods. It delegates calls to
- * <code>getConnection()</code> to
- * <code>SessionContextFactory.getContext().getConnection()</code>. Calls to
- * <code>setConnection()</code> throws a RuntimeException.
+ * The generated {@code getConnection()} method returns
+ * {@code SessionContextFactory.getContext(name).getConnection()}, where {@code name} is
+ * the session context name given in the {@code UseSessionContext} annotation of the query
+ * definition class, or {@link SessionContext#DEFAULT_CONTEXT_NAME} if the class has no such
+ * annotation. {@code setConnection(Connection)} throws a {@code RuntimeException}
+ * and {@code ungetConnection(Connection)} does nothing.
  * <p>
- * The <code>UseSessionContext</code> annotation indicates that this
- * customizer should be used and allows to specify a session context name.
+ * The default customizer uses this customizer for query definitions annotated with
+ * {@code UseSessionContext}.
  *
  * @see SessionContextFactory
  * @see UseSessionContext
@@ -48,35 +49,36 @@ public class SessionContextConnectionFactoryCustomizer implements ConnectionFact
 
     private static final Type TYPE_SessionContextFactory = Type.getType("Luk/co/brunella/qof/session/SessionContextFactory;");
     private static final Type TYPE_SessionContext = Type.getType("Luk/co/brunella/qof/session/SessionContext;");
-    private static final Signature SIG_getContextWithName = new Signature("getContext", "(Ljava/lang/String;)Luk/co/brunella/qof/session/SessionContext;");
+    private static final Method SIG_getContextWithName = new Method("getContext", "(Ljava/lang/String;)Luk/co/brunella/qof/session/SessionContext;");
 
-    public void emitFields(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
+    public void emitFields(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
         // no fields needed
     }
 
-    public void emitGetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
-        CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_getConnection, null);
-        if (queryDefinitionClass.isAnnotationPresent(UseSessionContext.class)) {
-            UseSessionContext sessionContextAnnotation = queryDefinitionClass.getAnnotation(UseSessionContext.class);
-            co.push(sessionContextAnnotation.name());
-            co.invoke_static(TYPE_SessionContextFactory, SIG_getContextWithName);
-        }
-        co.invoke_interface(TYPE_SessionContext, SIG_getConnection);
-        co.return_value();
-        co.end_method();
+    public void emitGetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
+        // without @UseSessionContext the default session context is used, as with @UseSessionContext()
+        UseSessionContext sessionContextAnnotation = queryDefinitionClass.getAnnotation(UseSessionContext.class);
+        String contextName = sessionContextAnnotation != null
+                ? sessionContextAnnotation.name() : SessionContext.DEFAULT_CONTEXT_NAME;
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_getConnection, null);
+        co.push(contextName);
+        co.invokeStatic(TYPE_SessionContextFactory, SIG_getContextWithName);
+        co.invokeInterface(TYPE_SessionContext, SIG_getConnection);
+        co.returnValue();
+        co.endMethod();
     }
 
-    public void emitUngetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
+    public void emitUngetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
         // empty method
-        CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_ungetConnection, null);
-        co.return_value();
-        co.end_method();
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_ungetConnection, null, new String[]{"connection"});
+        co.returnValue();
+        co.endMethod();
     }
 
-    public void emitSetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
-        CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_setConnection, null);
-        co.throw_exception(TYPE_RuntimeException, "Connection cannot be set");
-        co.end_method();
+    public void emitSetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_setConnection, null, new String[]{"connection"});
+        co.throwException(TYPE_RuntimeException, "Connection cannot be set");
+        co.endMethod();
     }
 
 }

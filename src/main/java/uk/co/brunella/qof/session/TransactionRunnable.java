@@ -22,14 +22,13 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
- * The <code>TransactionRunnable</code> interface should be implemented for
- * code that needs to be run in a transactional context.
+ * Code that runs in a transaction, executed by a {@code SessionRunner}.
  *
- * <p>Typical usage is like this:</p>
+ * <p>Typical usage:</p>
  *
  * <blockquote><pre>
  * TransactionRunnable&lt;Void&gt; runnable = new TransactionRunnable&lt;Void&gt;() {
- * 	 public Void run(Connection connection, Object... arguments) throws SQLException {
+ *   public Void run(Connection connection, Object... arguments) throws SQLException {
  *     List&lt;Person&gt; personList = (List&lt;Person&gt;)arguments[0];
  *     PreparedStatement ps = connection.prepareStatement("...");
  *     ...
@@ -38,21 +37,22 @@ import java.sql.SQLException;
  * };
  * </pre></blockquote>
  *
- * @param <T> the type of the result of a call to run. If no result is
- *            returned this type should be <code>Void</code>
+ * @param <T> the result type of {@code run}; use {@code Void} if it returns
+ *            no result
  * @see SessionRunner
  * @since 1.0.0
  */
 public interface TransactionRunnable<T> {
 
     /**
-     * This method is called by a <code>SessionRunner</code>.
+     * Runs the transactional code. Called by a {@code SessionRunner}.
      *
-     * @param connection the database connection
-     * @param arguments  a variable list of arguments
-     * @return a result
-     * @throws SQLException thrown if an exception occured.
-     *                      This will force a rollback of the transaction
+     * @param connection the database connection of the current session
+     * @param arguments  the arguments passed to the session runner's {@code execute} method
+     * @return the result returned by the session runner
+     * @throws SQLException if a database error occurs; this (like any other
+     *                      exception thrown by this method) causes the
+     *                      transaction to be rolled back
      * @see SessionRunner
      * @since 1.0.0
      */

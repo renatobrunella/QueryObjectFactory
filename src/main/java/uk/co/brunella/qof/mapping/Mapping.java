@@ -26,24 +26,24 @@ package uk.co.brunella.qof.mapping;
  */
 public interface Mapping {
     /**
-     * Implements visitor pattern.
+     * Accepts a mapping visitor (visitor pattern).
      *
-     * @param mapper  the query defintion mapper
+     * @param mapper  the mapper of the query definition method
      * @param visitor a mapping visitor
      */
     void accept(Mapper mapper, MappingVisitor visitor);
 
     /**
-     * Return info for parameter mapping.
+     * Returns a human-readable description of this mapping as a parameter mapping, used for debugging.
      *
-     * @return info
+     * @return the description
      */
     String parameterMappingInfo();
 
     /**
-     * Return info for result mapping.
+     * Returns a human-readable description of this mapping as a result mapping, used for debugging.
      *
-     * @return info
+     * @return the description
      */
     String resultMappingInfo();
 }

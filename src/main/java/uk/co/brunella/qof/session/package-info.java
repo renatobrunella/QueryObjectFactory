@@ -18,7 +18,7 @@
  */
 
 /**
- * Provides classes, interfaces for session and transaction handling.
+ * Provides classes and interfaces for session and transaction handling.
  *
  * @since 1.0.0
  */

@@ -20,11 +20,10 @@ package uk.co.brunella.qof.session;
 
 
 /**
- * The <code>SessionRunner</code> interface should be implemented for
- * code that runs in a session context.
+ * Runs code within a session and a transaction.
  *
- * @param <T> the type of the result of the executed code. If no result is
- *            returned this type should be <code>Void</code>
+ * @param <T> the result type of the executed code; use {@code Void} if it
+ *            returns no result
  * @see DefaultSessionRunner
  * @see RetrySessionRunner
  * @see BaseSessionRunner
@@ -33,15 +32,15 @@ package uk.co.brunella.qof.session;
 public interface SessionRunner<T> {
 
     /**
-     * A call to <code>execute</code> starts a new session and executes some code
-     * in a transactional context.
+     * Starts or joins a session and runs the code in a transaction.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * If the code throws an exception or the transaction is marked
+     * rollback-only, the transaction is rolled back; otherwise it is committed.
      *
-     * @param arguments arguments that are passed to the executed code
+     * @param arguments the arguments passed to the executed code
      * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @throws SystemException if the executed code throws an exception or an
+     *                         unexpected error occurs
      * @since 1.0.0
      */
     T execute(Object... arguments) throws SystemException;

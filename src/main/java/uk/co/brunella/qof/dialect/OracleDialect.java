@@ -19,7 +19,7 @@
 package uk.co.brunella.qof.dialect;
 
 /**
- * Implements Oracle specific SQL syntax.
+ * Implements Oracle specific SQL syntax, using {@code rownum} for paging.
  */
 public class OracleDialect implements SQLDialect {
 

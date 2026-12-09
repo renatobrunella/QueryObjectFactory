@@ -23,10 +23,11 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
- * This is the default session connection handler.
+ * Default implementation of {@code SessionConnectionHandler}.
  * <p>
- * It's default behaviour is to raise an exception if the connection returned
- * from the data source is null and to set auto commit to false.
+ * It throws an exception if the data source returns a {@code null}
+ * connection and, if configured to do so, sets auto-commit to {@code false}
+ * on each new connection.
  *
  * @since 1.0.0
  */
@@ -39,11 +40,13 @@ public class DefaultSessionConnectionHandler implements SessionConnectionHandler
     }
 
     /**
-     * Returns a new connection from the data source and sets auto commit to false.
+     * Returns a new connection from the data source and, if configured to do
+     * so, sets auto-commit to {@code false} on it.
      *
      * @param dataSource the data source
      * @return a new connection
-     * @throws SystemException if data source does throw SQLException
+     * @throws SystemException if the data source throws an {@code SQLException}
+     *                         or returns {@code null}
      * @since 1.0.0
      */
     public Connection getConnection(DataSource dataSource) throws SystemException {
@@ -65,7 +68,7 @@ public class DefaultSessionConnectionHandler implements SessionConnectionHandler
      * Closes a connection.
      *
      * @param connection the connection
-     * @throws SystemException if data source does throw SQLException
+     * @throws SystemException if closing the connection throws an {@code SQLException}
      * @since 1.0.0
      */
     public void closeConnection(Connection connection) throws SystemException {

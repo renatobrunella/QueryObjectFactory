@@ -32,23 +32,22 @@ import uk.co.brunella.qof.dialect.SQLDialect;
 import uk.co.brunella.qof.mapping.Mapper;
 import uk.co.brunella.qof.mapping.MappingFactory;
 import uk.co.brunella.qof.util.CallStackIntrospector;
+import uk.co.brunella.qof.util.ClassLoaderLocal;
 import uk.co.brunella.qof.util.ClassGenerationCache;
 import uk.co.brunella.qof.util.ObjectInstantiator;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Used to create query object implementations from definition interfaces or classes.
- * It only provides static methods and can not be instantiated.
+ * Creates query object implementations from query definition interfaces or classes.
+ * It provides only static methods.
  *
- * <p> Definition interfaces or classes define abstract methods that are decorated
- * with annotations to specify the SQL query and mappings to primitive types or
- * Java beans.</p>
+ * <p> A query definition interface or class declares abstract methods whose annotations
+ * specify the SQL statement and how its parameters and results map to Java primitive
+ * types or Java beans.</p>
  *
  * <blockquote><pre>
  *     public class Person {
@@ -76,15 +75,18 @@ import java.util.Map;
  *     Person person = personQueries.getPerson(123);
  * </pre></blockquote>
  *
- * <p> Generated query object classes implement <code>BaseQuery</code> to set the
- * connection etc.</p>
+ * <p> Generated query object classes implement {@code BaseQuery}, which provides methods
+ * to set the connection, the fetch size and the batch size.</p>
  *
- * <p> Generated query object classes are cached for each ClassLoader. The generation
- * process is thread safe i.e. if two threads are trying to create the same query object
- * implementation one will wait till the generation of the class completes and then
- * just instantiate an object while the other thread is generating the class.</p>
+ * <p> Generated query object classes are cached per class loader. Class generation is
+ * thread-safe: if two threads create the same query object at the same time, one thread
+ * generates the class while the other waits for the generation to complete and then
+ * instantiates the cached class.</p>
  *
- * <p> The generation process can be customized by using a <code>Customizer</code></p>
+ * <p> The generation process can be customized with a {@code Customizer}, and paging
+ * support requires an {@code SQLDialect}. Customizers and SQL dialects are registered
+ * for the class loader of the calling class and apply to query definitions loaded by
+ * that class loader.</p>
  *
  * @see BaseQuery
  * @see Query
@@ -97,8 +99,8 @@ public class QueryObjectFactory {
 
     private static final Customizer DEFAULT_CUSTOMIZER = new DefaultCustomizer();
     private static final SQLDialect DEFAULT_SQL_DIALECT = new DefaultDialect();
-    private static final Map<ClassLoader, Customizer> customizerMap = new HashMap<>();
-    private static final Map<ClassLoader, SQLDialect> sqlDialectMap = new HashMap<>();
+    private static final ClassLoaderLocal<Customizer> customizers = new ClassLoaderLocal<>();
+    private static final ClassLoaderLocal<SQLDialect> sqlDialects = new ClassLoaderLocal<>();
 
     static {
         CommonAdapterRegistrar.registerCommonAdapters();
@@ -110,17 +112,17 @@ public class QueryObjectFactory {
     /**
      * Creates a query object class defined by a query definition and returns a new instance.
      *
-     * <p> If the query definition is a class then the generated query object class will be
-     * a subclass of this class. The query definition class can be abstract or concrete but
-     * is not allowed to be final. All constructors of the query definition class will be
-     * implemented by the query object class but only the default constructor will be used
-     * to instantiate the query object.
+     * <p> If the query definition is a class, the generated query object class is a subclass
+     * of it. The query definition class can be abstract or concrete but must not be final.
+     * The query object class provides a constructor for each constructor of the query
+     * definition class, but only the no-argument constructor is used to instantiate the
+     * query object.
      *
-     * <p>If the query definition is an interface then the superclass will be <code>Object</code>.
+     * <p> If the query definition is an interface, the superclass is {@code Object}.
      *
      * @param queryDefinitionClass query definition class or interface
-     * @param <T>                  Query definition class type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * @param <T>                  query definition type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class, Object...)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class, Object...)
@@ -133,20 +135,21 @@ public class QueryObjectFactory {
     /**
      * Creates a query object class defined by a query definition and returns a new instance.
      *
-     * <p> The generated query object class is a subclass of query definition class. The
-     * query definition class can be abstract or concrete but is not allowed to be final.
-     * All constructors of the query definition class will be implemented by the query object
-     * class and <code>parameters</code> will be used to find a matching constructor to instantiate
-     * the query object with these parameters. The matching process works on the type of
-     * the parameters and will match the first constructor that matches all parameter type.
+     * <p> If the query definition is a class, the generated query object class is a subclass
+     * of it. The query definition class can be abstract or concrete but must not be final.
+     * The query object class provides a constructor for each constructor of the query
+     * definition class, and the query object is instantiated with the first constructor
+     * whose parameter types match the types of {@code parameters} ({@code null} matches
+     * any type). If no parameters are given, the no-argument constructor is used.
      *
-     * <p> A single <code>null</code> parameter should be passed to a constructor as:
-     * <code>new Class[] {null}</code>.
+     * <p> If the query definition is an interface, the superclass is {@code Object}.
      *
-     * @param queryDefinitionClass query definition class
-     * @param parameters           parameters to be used in the constructor
-     * @param <T>                  Query definition class type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * <p> To pass a single {@code null} argument, use {@code new Object[] {null}}.
+     *
+     * @param queryDefinitionClass query definition class or interface
+     * @param parameters           arguments passed to the constructor
+     * @param <T>                  query definition type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class, Object...)
@@ -161,56 +164,57 @@ public class QueryObjectFactory {
     }
 
     /**
-     * Creates a query object class defined by a query definition and a super class and returns a new instance.
+     * Creates a query object class defined by a query definition and a superclass and returns a new instance.
      *
-     * <p> The generated query object class will be a subclass of <code>superClass</code>
-     * which can be abstract or concrete but is not allowed to be final.
-     * All constructors of <code>superClass</code> will be implemented by the query object
-     * class but only the default constructor will be used to instantiate the query object.
+     * <p> The generated query object class is a subclass of {@code superClass}, which can
+     * be abstract or concrete but must not be final. The query object class provides a
+     * constructor for each constructor of {@code superClass}, but only the no-argument
+     * constructor is used to instantiate the query object.
      *
-     * <p><code>queryDefinitionClass</code> must be an interface.
+     * <p> {@code queryDefinitionClass} must be an interface (or the same class as
+     * {@code superClass}); otherwise a {@code RuntimeException} is thrown.
      *
      * @param queryDefinitionClass query definition interface
-     * @param superClass           the class the query object class will inherit from
-     * @param <T>                  Query definition class type
-     * @param <S>                  Query definition superclass type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * @param superClass           the class the query object class extends
+     * @param <T>                  query definition type
+     * @param <S>                  superclass type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class)
      * @see QueryObjectFactory#createQueryObject(Class, Object...)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class, Object...)
-     * @since 1.0
+     * @since 2.0 (public; package-private in 1.x)
      */
-    static <T, S> T createQueryObjectFromSuperClass(Class<T> queryDefinitionClass, Class<S> superClass) {
+    public static <T, S> T createQueryObjectFromSuperClass(Class<T> queryDefinitionClass, Class<S> superClass) {
         return createQueryObjectFromSuperClass(queryDefinitionClass, superClass, new Object[]{});
     }
 
     /**
-     * Creates a query object class defined by a query definition and a super class and returns a new instance.
+     * Creates a query object class defined by a query definition and a superclass and returns a new instance.
      *
-     * <p> The generated query object class will be a subclass of <code>superClass</code>
-     * which can be abstract or concrete but is not allowed to be final.
-     * All constructors of <code>superClass</code> will be implemented by the query object class
-     * and <code>parameters</code> will be used to find a matching constructor to instantiate
-     * the query object with these parameters. The matching process works on the type of
-     * the parameters and will match the first constructor that matches all parameter type.
+     * <p> The generated query object class is a subclass of {@code superClass}, which can
+     * be abstract or concrete but must not be final. The query object class provides a
+     * constructor for each constructor of {@code superClass}, and the query object is
+     * instantiated with the first constructor whose parameter types match the types of
+     * {@code parameters} ({@code null} matches any type). If no parameters are given, the
+     * no-argument constructor is used.
      *
-     * <p> A single <code>null</code> parameter should be passed to a constructor as:
-     * <code>new Class[] {null}</code>.
+     * <p> To pass a single {@code null} argument, use {@code new Object[] {null}}.
      *
-     * <p><code>queryDefinitionClass</code> must be an interface.
+     * <p> {@code queryDefinitionClass} must be an interface (or the same class as
+     * {@code superClass}); otherwise a {@code RuntimeException} is thrown.
      *
      * @param queryDefinitionClass query definition interface
-     * @param superClass           the class the query object class will inherit from
-     * @param parameters           parameters to be used in the constructor
-     * @param <T>                  Query definition class type
-     * @param <S>                  Query definition superclass type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * @param superClass           the class the query object class extends
+     * @param parameters           arguments passed to the constructor
+     * @param <T>                  query definition type
+     * @param <S>                  superclass type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class)
      * @see QueryObjectFactory#createQueryObject(Class, Object...)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class)
-     * @since 1.0
+     * @since 2.0 (public; package-private in 1.x)
      */
-    static <T, S> T createQueryObjectFromSuperClass(Class<T> queryDefinitionClass, Class<S> superClass,
+    public static <T, S> T createQueryObjectFromSuperClass(Class<T> queryDefinitionClass, Class<S> superClass,
                                                     Object... parameters) {
         if ((queryDefinitionClass != superClass) && !queryDefinitionClass.isInterface()) {
             throw new RuntimeException("Invalid class hierarchy");
@@ -236,11 +240,11 @@ public class QueryObjectFactory {
                     }
                 }
                 ClassLoader classLoader = queryDefinitionClass.getClassLoader();
-                Customizer customizer = customizerMap.get(classLoader);
+                Customizer customizer = customizers.get(classLoader);
                 if (customizer == null) {
                     customizer = DEFAULT_CUSTOMIZER;
                 }
-                SQLDialect sqlDialect = sqlDialectMap.get(classLoader);
+                SQLDialect sqlDialect = sqlDialects.get(classLoader);
                 if (sqlDialect == null) {
                     sqlDialect = DEFAULT_SQL_DIALECT;
                 }
@@ -258,74 +262,83 @@ public class QueryObjectFactory {
     }
 
     /**
-     * Sets the <code>Customizer</code> for the code generation.
+     * Sets the {@code Customizer} used for code generation.
      *
-     * @param customizer a customizer
+     * <p> The customizer is registered for the class loader of the calling class and is
+     * used for query definitions loaded by that class loader. Query object classes that
+     * have already been generated are not affected.
+     *
+     * @param customizer a customizer or {@code null} to use the default customizer
      * @see Customizer
      */
     public static void setCustomizer(Customizer customizer) {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        setCustomizer(classLoader, customizer);
-    }
-
-    private static synchronized void setCustomizer(ClassLoader classLoader, Customizer customizer) {
-        customizerMap.put(classLoader, customizer);
+        customizers.set(CallStackIntrospector.getCaller(), customizer);
     }
 
     /**
-     * Resets the <code>Customizer</code> for the code generation to the default customizer.
+     * Resets the {@code Customizer} for the class loader of the calling class to the default customizer.
      *
      * @see Customizer
      * @see DefaultCustomizer
      */
     public static void setDefaultCustomizer() {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        setDefaultCustomizer(classLoader);
-    }
-
-    private static synchronized void setDefaultCustomizer(ClassLoader classLoader) {
-        customizerMap.remove(classLoader);
+        customizers.set(CallStackIntrospector.getCaller(), null);
     }
 
     /**
-     * Register a custom mapping adapter in the mapping registry.
+     * Registers a custom mapping adapter in the mapping registry.
      *
-     * <p> This method can be used to register custom mapping adapters.
+     * <p> The adapter is registered for the class loader of the calling class.
      *
      * @param type    mapping type name
      * @param adapter mapping adapter
+     * @throws uk.co.brunella.qof.exception.ValidationException if an adapter is already
+     *                                                          registered for {@code type}
      * @see GeneratorMappingAdapter
      * @see DynamicMappingAdapter
      * @see MappingAdapter
      */
     public static void registerMapper(String type, MappingAdapter adapter) {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        registerMapper(classLoader, type, adapter);
-    }
-
-    protected static synchronized void registerMapper(ClassLoader classLoader, String type, MappingAdapter adapter) {
-        MappingFactory.registerMapper(classLoader, type, adapter);
+        registerMapper(CallStackIntrospector.getCaller(), type, adapter);
     }
 
     /**
-     * Unregister a custom mapping adapter from the mapping registry.
+     * Registers a custom mapping adapter for the class loader of a class.
+     *
+     * @param caller  class whose class loader the adapter is registered for, or {@code null} to register it globally
+     * @param type    mapping type name
+     * @param adapter mapping adapter
+     */
+    protected static synchronized void registerMapper(Class<?> caller, String type, MappingAdapter adapter) {
+        MappingFactory.registerMapper(caller, type, adapter);
+    }
+
+    /**
+     * Unregisters a custom mapping adapter that was registered for the class loader of the calling class.
      *
      * @param type mapping type name
      */
     public static void unregisterMapper(String type) {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        unregisterMapper(classLoader, type);
-    }
-
-    protected static synchronized void unregisterMapper(ClassLoader classLoader, String type) {
-        MappingFactory.unregisterMapper(classLoader, type);
+        unregisterMapper(CallStackIntrospector.getCaller(), type);
     }
 
     /**
-     * Returns true if a custom mapping adapter is installed in the mapping registry.
+     * Unregisters a custom mapping adapter for the class loader of a class.
+     *
+     * @param caller class whose class loader the adapter was registered for, or {@code null} for global adapters
+     * @param type   mapping type name
+     */
+    protected static synchronized void unregisterMapper(Class<?> caller, String type) {
+        MappingFactory.unregisterMapper(caller == null ? null : caller.getClassLoader(), type);
+    }
+
+    /**
+     * Returns {@code true} if a custom mapping adapter is registered for the class loader of the calling class.
+     *
+     * <p> Globally registered adapters are not taken into account.
      *
      * @param type mapping type name
-     * @return true if an adapter is installed
+     * @return {@code true} if an adapter is registered
      */
     public static boolean isMapperRegistered(String type) {
         ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
@@ -337,17 +350,16 @@ public class QueryObjectFactory {
     }
 
     /**
-     * Sets the SQL dialect.
+     * Sets the SQL dialect used to generate database specific SQL, for example for paging.
      *
-     * @param dialect SQL dialect
+     * <p> The dialect is registered for the class loader of the calling class and is used
+     * for query definitions loaded by that class loader. Query object classes that have
+     * already been generated are not affected.
+     *
+     * @param dialect SQL dialect or {@code null} to use the default dialect
      * @see SQLDialect
      */
     public static void setSQLDialect(SQLDialect dialect) {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        setSQLDialect(classLoader, dialect);
-    }
-
-    private static synchronized void setSQLDialect(ClassLoader classLoader, SQLDialect dialect) {
-        sqlDialectMap.put(classLoader, dialect);
+        sqlDialects.set(CallStackIntrospector.getCaller(), dialect);
     }
 }

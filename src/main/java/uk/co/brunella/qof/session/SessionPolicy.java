@@ -19,28 +19,28 @@
 package uk.co.brunella.qof.session;
 
 /**
- * <code>SessionPolicy</code> defines if a <code>SessionRunner</code>
- * can join existing sessions or not.
+ * Defines whether a {@code SessionRunner} starts a new session or joins an
+ * existing one.
  *
  * @since 1.1.0
  */
 public enum SessionPolicy {
 
     /**
-     * Forces the creation of a new session.
-     * Will fail if an open session already exists.
+     * Requires a new session to be started.
+     * Fails with an {@code IllegalStateException} if a session is already running.
      */
     MUST_START_NEW_SESSION,
 
 
     /**
-     * Forces joining an existing session.
-     * Will fail if no open session exists.
+     * Requires an existing session to be joined.
+     * Fails with an {@code IllegalStateException} if no session is running.
      */
     MUST_JOIN_EXISTING_SESSION,
 
     /**
-     * Can create a new session or join an existing one.
+     * Joins the running session if there is one; otherwise starts a new session.
      */
     CAN_JOIN_EXISTING_SESSION
 

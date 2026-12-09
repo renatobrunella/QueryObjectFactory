@@ -19,24 +19,22 @@
 package uk.co.brunella.qof.codegen.enhancer;
 
 /**
- * Defines methods to enhance generated query object classes.
- * <p>
- * This can be used to process additional annotations.
+ * Enhances generated query object classes, for example to process additional annotations.
  *
  * @see SessionRunnerEnhancer
  */
 public interface QueryObjectClassEnhancer {
 
     /**
-     * Called during the creation of query object classes to enable enhancement.
-     * <p>
-     * Returns either a class that inherits from the <code>superClass</code> or the
-     * <code>superClass</code> if no enhancements were made.
+     * Enhances a generated query object class.
+     *
+     * <p>Called during the creation of a query object class. Returns either a subclass of
+     * {@code superClass} or {@code superClass} itself if no enhancements were made.</p>
      *
      * @param queryDefinitionClass the query definition class or interface
-     * @param superClass           the super class
-     * @param <T>                  Query definition class type
-     * @return the enhanced class or super class
+     * @param superClass           the generated query object class to enhance
+     * @param <T>                  query definition class type
+     * @return the enhanced class, or {@code superClass}
      */
     <T> Class<T> enhance(Class<T> queryDefinitionClass, Class<T> superClass);
 

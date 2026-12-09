@@ -30,11 +30,13 @@ import java.lang.annotation.*;
  * int updatePersonName(int id, String name);
  * </pre></blockquote>
  *
- * <p> <code>{%1}</code> defines a parameter mapping to the primitive type parameter <code>id</code>
- * <p> <code>{%2}</code> defines a parameter mapping to the <code>String</code> type parameter <code>name</code>
- * <p>
- * If the return parameter of the update method is <code>int</code> or <code>int[]</code> for collections
- * then the implementation of the method will return the update count for each SQL update statement.
+ * <p> {@code {%1}} defines a parameter mapping to the primitive type parameter {@code id}
+ * <p> {@code {%2}} defines a parameter mapping to the {@code String} parameter {@code name}
+ *
+ * <p> The return type of an update method is {@code void} or {@code int}. If the parameters are
+ * collections, the statement is executed once per element and the return type is {@code void}
+ * or {@code int[]}. An {@code int} or {@code int[]} return value contains the update count of
+ * each executed statement:
  *
  * <blockquote><pre>
  * &#64;Update(sql = "update person set name = {%2} where id = {%1}")
@@ -48,7 +50,7 @@ import java.lang.annotation.*;
 @Documented
 public @interface Update {
     /**
-     * This is the SQL statement.
+     * Returns the SQL statement with embedded parameter definitions.
      *
      * @return SQL statement
      * @see SqlParser

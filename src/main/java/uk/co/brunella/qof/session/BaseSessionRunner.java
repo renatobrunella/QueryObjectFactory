@@ -22,20 +22,23 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
- * Abstract base class for implementing a <code>SessionRunner</code>.
+ * Abstract base class for implementing a {@code SessionRunner}.
  *
- * <p>Implements the <code>execute</code> method that has the following
- * behaviour:
- * <br>Start a new session, start a new transaction and call
- * <code>run</code>. If no exception occured and the transaction is not
- * in rollback only state then commit the transaction, stop the session
- * and return the result of <code>run</code>. Otherwise rollback the
- * transaction, stop the session and re-throw the exception wrapped
- * in a <code>SystemException</code>.</p>
+ * <p>The {@code execute} methods start or join a session (depending on the
+ * session policy), begin a transaction and call {@code run}. Then:</p>
+ * <ul>
+ * <li>if {@code run} throws an exception, the transaction is rolled back and
+ * the exception is rethrown wrapped in a {@code SystemException};</li>
+ * <li>if the transaction is marked rollback-only, it is rolled back and the
+ * result of {@code run} is returned;</li>
+ * <li>otherwise the transaction is committed and the result of {@code run}
+ * is returned.</li>
+ * </ul>
+ * <p>In all cases the session is stopped before {@code execute} returns.</p>
  *
- * <p><code>BaseSessionRunner</code> is used by default implementations
- * of <code>SessionRunner</code> that use a <code>TransactionRunnable</code>
- * to execute queries but it can also be used directly:</p>
+ * <p>The {@code SessionRunner} implementations that run a
+ * {@code TransactionRunnable} extend {@code BaseSessionRunner}, but it can
+ * also be subclassed directly:</p>
  *
  * <blockquote><pre>
  * String result = new BaseSessionRunner&lt;String&gt;("MY_CONTEXT_NAME") {
@@ -57,7 +60,7 @@ import java.sql.SQLException;
  * }.execute(55);
  * </pre></blockquote>
  *
- * @param <T> the type of the result of the <code>run</code> method.
+ * @param <T> the type of the result of the {@code run} method
  * @since 1.0.0
  */
 public abstract class BaseSessionRunner<T> implements SessionRunner<T>, SessionRunnerExt<T> {
@@ -70,8 +73,8 @@ public abstract class BaseSessionRunner<T> implements SessionRunner<T>, SessionR
     private SessionPolicy sessionPolicy;
 
     /**
-     * Creates a <code>BaseSessionRunner</code> that creates a session
-     * from the default session context.
+     * Creates a {@code BaseSessionRunner} that starts a new session in the
+     * default session context.
      *
      * @since 1.0.0
      */
@@ -80,8 +83,8 @@ public abstract class BaseSessionRunner<T> implements SessionRunner<T>, SessionR
     }
 
     /**
-     * Creates a <code>BaseSessionRunner</code> that creates or joins a session
-     * from the default session context depending on the session policy.
+     * Creates a {@code BaseSessionRunner} that starts or joins a session in the
+     * default session context, depending on the session policy.
      *
      * @param sessionPolicy the session policy
      * @see SessionPolicy
@@ -92,8 +95,8 @@ public abstract class BaseSessionRunner<T> implements SessionRunner<T>, SessionR
     }
 
     /**
-     * Creates a <code>BaseSessionRunner</code> that creates a session
-     * from the session context with the given name.
+     * Creates a {@code BaseSessionRunner} that starts a new session in the
+     * session context with the given name.
      *
      * @param contextName the context name
      * @since 1.0.0
@@ -103,8 +106,8 @@ public abstract class BaseSessionRunner<T> implements SessionRunner<T>, SessionR
     }
 
     /**
-     * Creates a <code>BaseSessionRunner</code> that creates or joins a session
-     * from the session context with the given name and depending on the session policy.
+     * Creates a {@code BaseSessionRunner} that starts or joins a session in the
+     * session context with the given name, depending on the session policy.
      *
      * @param contextName   the context name
      * @param sessionPolicy the session policy
@@ -179,15 +182,17 @@ public abstract class BaseSessionRunner<T> implements SessionRunner<T>, SessionR
     }
 
     /**
-     * This method is called once during the call to <code>execute</code>.
-     * It must be overridden and should contain the code that needs to be
-     * run in a transaction context.
+     * Runs the code that needs to execute within the transaction.
+     * <p>
+     * Subclasses implement this method. It is called once for each call to
+     * {@code execute}.
      *
-     * @param connection the thread's current database connection
-     * @param arguments  arguments passed to the <code>execute</code> method
-     * @return a result
-     * @throws SQLException throw this if an error occured. This will cause a rollback
-     *                      of the current transaction.
+     * @param connection the database connection of the current thread's session
+     * @param arguments  the arguments passed to {@code execute}
+     * @return the result returned by {@code execute}
+     * @throws SQLException if a database error occurs; this (like any other
+     *                      exception thrown by this method) causes the current
+     *                      transaction to be rolled back
      */
     protected abstract T run(Connection connection, Object... arguments) throws SQLException;
 }

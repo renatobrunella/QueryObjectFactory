@@ -19,7 +19,8 @@
 package uk.co.brunella.qof;
 
 /**
- * Helper class with utility method to replace parameters for 'dynamic' SQL.
+ * Expands a single {@code ?} placeholder into several placeholders for dynamic SQL,
+ * for example for {@code in} lists built from array parameters.
  *
  * @since 1.1.0
  */
@@ -29,14 +30,18 @@ public class ParameterReplacer {
     }
 
     /**
-     * Returns a SQL statement that replaces the <code>index</code>-th
-     * parameter '?' with a number <code>numArgs</code> of '?'.
+     * Returns a copy of an SQL statement in which the {@code index}-th {@code ?} placeholder
+     * is replaced with {@code numArgs} placeholders joined by {@code separator}.
+     *
+     * <p>Placeholders inside block comments are not counted, but placeholders inside string
+     * literals or line comments are. If the statement has fewer than {@code index}
+     * placeholders, it is returned unchanged.
      *
      * @param sql       the SQL statement
-     * @param index     the index of the parameter to replace
-     * @param numArgs   number of parameters required
-     * @param separator the separator used between arguments
-     * @return new SQL statement with additional parameters
+     * @param index     the one-based index of the placeholder to replace
+     * @param numArgs   total number of placeholders to replace it with
+     * @param separator the separator inserted between the placeholders
+     * @return the SQL statement with the additional placeholders
      */
     public static String replace(String sql, int index, int numArgs, String separator) {
         StringBuilder sb = new StringBuilder(sql.length() + (numArgs - 1) * 2);

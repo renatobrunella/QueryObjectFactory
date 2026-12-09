@@ -24,15 +24,15 @@ import uk.co.brunella.qof.session.UseSessionContext;
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Provides the default implementation to customize the generation process.
+ * Default customizer used when no customizer is set.
  *
  * @see Customizer
  */
 public class DefaultCustomizer implements Customizer {
     /**
-     * Customizes the type of <code>List</code> implementations.
+     * Returns the {@code List} implementation type used for {@code List} results.
      *
-     * @return <code>ArrayList</code> type
+     * @return {@code ArrayList} type
      * @see java.util.List
      */
     public Type getListType() {
@@ -40,9 +40,9 @@ public class DefaultCustomizer implements Customizer {
     }
 
     /**
-     * Customizes the type of <code>Map</code> implementations.
+     * Returns the {@code Map} implementation type used for {@code Map} results.
      *
-     * @return <code>HashMap</code> type
+     * @return {@code HashMap} type
      * @see java.util.Map
      */
     public Type getMapType() {
@@ -50,9 +50,9 @@ public class DefaultCustomizer implements Customizer {
     }
 
     /**
-     * Customizes the type of <code>Set</code> implementations.
+     * Returns the {@code Set} implementation type used for {@code Set} results.
      *
-     * @return <code>HashSet</code> type
+     * @return {@code HashSet} type
      * @see java.util.Set
      */
     public Type getSetType() {
@@ -60,10 +60,10 @@ public class DefaultCustomizer implements Customizer {
     }
 
     /**
-     * Customizes the class name of the generated query object.
+     * Returns the class name of the generated query object class.
      *
      * @param queryDefinitionClass query definition class or interface
-     * @return class name of the query definition class with "$Impl" appended
+     * @return the name of the query definition class with {@code $Impl} appended
      * @see Customizer#getClassName(Class)
      */
     public String getClassName(Class<?> queryDefinitionClass) {
@@ -71,11 +71,14 @@ public class DefaultCustomizer implements Customizer {
     }
 
     /**
-     * Customizes the implementation of getConnection() and setConnection()
-     * methods.
+     * Returns the customizer that implements the connection methods of the query object.
+     *
+     * <p> Returns a {@code SessionContextConnectionFactoryCustomizer} if the query definition
+     * class is annotated with {@code UseSessionContext}, otherwise a
+     * {@code DefaultConnectionFactoryCustomizer}.
      *
      * @param queryDefinitionClass query definition class or interface
-     * @return a ConnectionFactoryCustomizer
+     * @return a connection factory customizer
      * @see Customizer#getConnectionFactoryCustomizer(Class)
      * @see ConnectionFactoryCustomizer
      */

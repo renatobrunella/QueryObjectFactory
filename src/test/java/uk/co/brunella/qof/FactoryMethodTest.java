@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -12,7 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class FactoryMethodTest {
 
@@ -46,6 +46,20 @@ public class FactoryMethodTest {
         assertNotNull(person);
         assertEquals(1, person.getId());
         assertTrue(factoryCalled1);
+    }
+
+    @Test
+    public void testGetPersonWithInterfaceFactory() throws SQLException {
+        List<Map<String, Object>> results = new ArrayList<>();
+        Map<String, Object> data = new HashMap<>();
+        results.add(data);
+        data.put("id", 1);
+        ((MockConnectionData) connection).setResultSetData(results);
+
+        Person person = selectQueries.getPersonWithInterfaceFactory();
+        assertNotNull(person);
+        assertEquals(1, person.getId());
+        assertEquals("interface", person.getName());
     }
 
     @Test
@@ -192,7 +206,7 @@ public class FactoryMethodTest {
         assertTrue(factoryCalled1);
     }
 
-    @Before
+    @BeforeEach
     public void setUp() {
         selectQueries = QueryObjectFactory.createQueryObject(SelectQueries.class);
         connection = MockConnectionFactory.getConnection();
@@ -207,6 +221,10 @@ public class FactoryMethodTest {
         @Query(sql = "select id {int%%1} from person",
                 factoryClass = FactoryMethodTest.class, factoryMethod = "personFactory")
         Person getPerson1() throws SQLException;
+
+        @Query(sql = "select id {int%%1} from person",
+                factoryClass = PersonFactory.class, factoryMethod = "create")
+        Person getPersonWithInterfaceFactory() throws SQLException;
 
         @Query(sql = "select id {int%%1}, name {string%%2} from person",
                 factoryClass = FactoryMethodTest.class, factoryMethod = "personFactory")
@@ -240,6 +258,13 @@ public class FactoryMethodTest {
                 factoryClass = FactoryMethodTest.class, factoryMethod = "personFactory")
         Person callPerson3() throws SQLException;
 
+    }
+
+    public interface PersonFactory {
+        @SuppressWarnings("unused")
+        static Person create(int id) {
+            return new Person(id, "interface");
+        }
     }
 
     public static class Person {

@@ -26,17 +26,15 @@ import uk.co.brunella.qof.customizer.DefaultCustomizer;
 import uk.co.brunella.qof.dialect.SQLDialect;
 
 /**
- * This is the OSGi service interface that the uk.co.brunella.qof bundle registers.
+ * Service interface for using QOF through a service registry, for example in OSGi.
  * <p>
- * OSGi bundles can either use this service or directly use the static methods
- * of <code>uk.co.brunella.qof.QueryObjectFactroy</code>.
+ * The methods of this interface correspond to the static methods of
+ * {@code QueryObjectFactory} and have the same behaviour.
  * <p>
- * The service implementing this interface uses the OSGi logging service. Bundles
- * using this service are tracked i.e. if they are stopped, all registered mappings
- * etc. are unregistered.
- * <p>
- * The methods provided by this service are equal to the static methods of
- * <code>uk.co.brunella.qof.QueryObjectFactroy</code>.
+ * This library contains only the interface. Implementations are provided by integration
+ * modules outside this library. Such an implementation typically delegates to
+ * {@code QueryObjectFactory} and removes the mappers and other settings a client registered
+ * when the client goes away (for example when an OSGi bundle is stopped).
  *
  * @see QueryObjectFactory
  */
@@ -45,17 +43,17 @@ public interface QueryObjectFactoryService {
     /**
      * Creates a query object class defined by a query definition and returns a new instance.
      *
-     * <p> If the query definition is a class then the generated query object class will be
-     * a subclass of this class. The query definition class can be abstract or concrete but
-     * is not allowed to be final. All constructors of the query definition class will be
-     * implemented by the query object class but only the default constructor will be used
-     * to instantiate the query object.
+     * <p> If the query definition is a class, the generated query object class is a subclass
+     * of it. The query definition class can be abstract or concrete but must not be final.
+     * The query object class provides a constructor for each constructor of the query
+     * definition class, but only the no-argument constructor is used to instantiate the
+     * query object.
      *
-     * <p>If the query definition is an interface then the superclass will be <code>Object</code>.
+     * <p> If the query definition is an interface, the superclass is {@code Object}.
      *
      * @param queryDefinitionClass query definition class or interface
-     * @param <T>                  Query definition class type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * @param <T>                  query definition type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class, Object...)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class, Object...)
@@ -66,20 +64,21 @@ public interface QueryObjectFactoryService {
     /**
      * Creates a query object class defined by a query definition and returns a new instance.
      *
-     * <p> The generated query object class is a subclass of query definition class. The
-     * query definition class can be abstract or concrete but is not allowed to be final.
-     * All constructors of the query definition class will be implemented by the query object
-     * class and <code>parameters</code> will be used to find a matching constructor to instantiate
-     * the query object with these parameters. The matching process works on the type of
-     * the parameters and will match the first constructor that matches all parameter type.
+     * <p> If the query definition is a class, the generated query object class is a subclass
+     * of it. The query definition class can be abstract or concrete but must not be final.
+     * The query object class provides a constructor for each constructor of the query
+     * definition class, and the query object is instantiated with the first constructor
+     * whose parameter types match the types of {@code parameters} ({@code null} matches
+     * any type). If no parameters are given, the no-argument constructor is used.
      *
-     * <p> A single <code>null</code> parameter should be passed to a constructor as:
-     * <code>new Class[] {null}</code>.
+     * <p> If the query definition is an interface, the superclass is {@code Object}.
      *
-     * @param queryDefinitionClass query definition class
-     * @param parameters           parameters to be used in the constructor
-     * @param <T>                  Query definition class type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * <p> To pass a single {@code null} argument, use {@code new Object[] {null}}.
+     *
+     * @param queryDefinitionClass query definition class or interface
+     * @param parameters           arguments passed to the constructor
+     * @param <T>                  query definition type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class, Object...)
@@ -88,20 +87,21 @@ public interface QueryObjectFactoryService {
     <T> T createQueryObject(Class<T> queryDefinitionClass, Object... parameters);
 
     /**
-     * Creates a query object class defined by a query definition and a super class and returns a new instance.
+     * Creates a query object class defined by a query definition and a superclass and returns a new instance.
      *
-     * <p> The generated query object class will be a subclass of <code>superClass</code>
-     * which can be abstract or concrete but is not allowed to be final.
-     * All constructors of <code>superClass</code> will be implemented by the query object
-     * class but only the default constructor will be used to instantiate the query object.
+     * <p> The generated query object class is a subclass of {@code superClass}, which can
+     * be abstract or concrete but must not be final. The query object class provides a
+     * constructor for each constructor of {@code superClass}, but only the no-argument
+     * constructor is used to instantiate the query object.
      *
-     * <p><code>queryDefinitionClass</code> must be an interface.
+     * <p> {@code queryDefinitionClass} must be an interface (or the same class as
+     * {@code superClass}); otherwise a {@code RuntimeException} is thrown.
      *
      * @param queryDefinitionClass query definition interface
-     * @param superClass           the class the query object class will inherit from
-     * @param <T>                  Query definition class type
-     * @param <S>                  Query definition superclass type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * @param superClass           the class the query object class extends
+     * @param <T>                  query definition type
+     * @param <S>                  superclass type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class)
      * @see QueryObjectFactory#createQueryObject(Class, Object...)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class, Object...)
@@ -110,26 +110,26 @@ public interface QueryObjectFactoryService {
     <T, S> T createQueryObjectFromSuperClass(Class<T> queryDefinitionClass, Class<S> superClass);
 
     /**
-     * Creates a query object class defined by a query definition and a super class and returns a new instance.
+     * Creates a query object class defined by a query definition and a superclass and returns a new instance.
      *
-     * <p> The generated query object class will be a subclass of <code>superClass</code>
-     * which can be abstract or concrete but is not allowed to be final.
-     * All constructors of <code>superClass</code> will be implemented by the query object class
-     * and <code>parameters</code> will be used to find a matching constructor to instantiate
-     * the query object with these parameters. The matching process works on the type of
-     * the parameters and will match the first constructor that matches all parameter type.
+     * <p> The generated query object class is a subclass of {@code superClass}, which can
+     * be abstract or concrete but must not be final. The query object class provides a
+     * constructor for each constructor of {@code superClass}, and the query object is
+     * instantiated with the first constructor whose parameter types match the types of
+     * {@code parameters} ({@code null} matches any type). If no parameters are given, the
+     * no-argument constructor is used.
      *
-     * <p> A single <code>null</code> parameter should be passed to a constructor as:
-     * <code>new Class[] {null}</code>.
+     * <p> To pass a single {@code null} argument, use {@code new Object[] {null}}.
      *
-     * <p><code>queryDefinitionClass</code> must be an interface.
+     * <p> {@code queryDefinitionClass} must be an interface (or the same class as
+     * {@code superClass}); otherwise a {@code RuntimeException} is thrown.
      *
      * @param queryDefinitionClass query definition interface
-     * @param superClass           the class the query object class will inherit from
-     * @param parameters           parameters to be used in the constructor
-     * @param <T>                  Query definition class type
-     * @param <S>                  Query definition superclass type
-     * @return an instance that implements the abstract definitions defined in <code>queryDefinitionClass</code>
+     * @param superClass           the class the query object class extends
+     * @param parameters           arguments passed to the constructor
+     * @param <T>                  query definition type
+     * @param <S>                  superclass type
+     * @return an instance that implements the abstract methods declared in {@code queryDefinitionClass}
      * @see QueryObjectFactory#createQueryObject(Class)
      * @see QueryObjectFactory#createQueryObject(Class, Object...)
      * @see QueryObjectFactory#createQueryObjectFromSuperClass(Class, Class)
@@ -138,7 +138,7 @@ public interface QueryObjectFactoryService {
     <T, S> T createQueryObjectFromSuperClass(Class<T> queryDefinitionClass, Class<S> superClass, Object... parameters);
 
     /**
-     * Sets the <code>Customizer</code> for the code generation.
+     * Sets the {@code Customizer} used for code generation.
      *
      * @param customizer a customizer
      * @see Customizer
@@ -146,7 +146,7 @@ public interface QueryObjectFactoryService {
     void setCustomizer(Customizer customizer);
 
     /**
-     * Resets the <code>Customizer</code> for the code generation to the default customizer.
+     * Resets the {@code Customizer} used for code generation to the default customizer.
      *
      * @see Customizer
      * @see DefaultCustomizer
@@ -154,9 +154,7 @@ public interface QueryObjectFactoryService {
     void setDefaultCustomizer();
 
     /**
-     * Register a custom mapping adapter in the mapping registry.
-     *
-     * <p> This method can be used to register custom mapping adapters.
+     * Registers a custom mapping adapter in the mapping registry.
      *
      * @param type    mapping type name
      * @param adapter mapping adapter
@@ -167,22 +165,22 @@ public interface QueryObjectFactoryService {
     void registerMapper(String type, MappingAdapter adapter);
 
     /**
-     * Unregister a custom mapping adapter from the mapping registry.
+     * Unregisters a custom mapping adapter from the mapping registry.
      *
      * @param type mapping type name
      */
     void unregisterMapper(String type);
 
     /**
-     * Returns true if a custom mapping adapter is installed in the mapping registry.
+     * Returns {@code true} if a custom mapping adapter is registered in the mapping registry.
      *
      * @param type mapping type name
-     * @return true if an adapter is installed
+     * @return {@code true} if an adapter is registered
      */
     boolean isMapperRegistered(String type);
 
     /**
-     * Sets the SQL dialect.
+     * Sets the SQL dialect used to generate database specific SQL, for example for paging.
      *
      * @param dialect SQL dialect
      * @see SQLDialect

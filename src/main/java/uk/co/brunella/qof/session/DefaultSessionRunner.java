@@ -22,14 +22,15 @@ import java.sql.Connection;
 import java.sql.SQLException;
 
 /**
- * <code>DefaultSessionRunner</code> is the default implementation that runs
- * a <code>TransactionRunnable</code> in a session context.
+ * Default {@code SessionRunner} implementation that runs a
+ * {@code TransactionRunnable} in a session.
  * <p>
- * Calling <code>execute</code> starts a new session, calls the <code>run</code>
- * method of the <code>TransactionRunnable</code> and commits or rolls back
- * the transaction on success or failure.
+ * Calling {@code execute} starts a new session (or joins an existing one,
+ * depending on the session policy), calls the {@code run} method of the
+ * {@code TransactionRunnable}, and commits the transaction if it succeeds or
+ * rolls it back if it fails.
  *
- * <p>Typical usage is like this:</p>
+ * <p>Typical usage:</p>
  *
  * <blockquote><pre>
  * List&lt;Person&gt; personList = ...
@@ -38,8 +39,8 @@ import java.sql.SQLException;
  *   new DefaultSessionRunner&lt;Integer&gt;(runnable, "MY_CONTEXT_NAME").execute(personList);
  * </pre></blockquote>
  *
- * @param <T> the type of the result of the <code>TransactionRunnable</code>. If
- *            no result is returned this type should be <code>Void</code>
+ * @param <T> the result type of the {@code TransactionRunnable}; use
+ *            {@code Void} if it returns no result
  * @see SessionRunner
  * @since 1.0.0
  */
@@ -48,10 +49,10 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     private TransactionRunnable<T> runnable;
 
     /**
-     * Creates a <code>DefaultSessionRunner</code> that creates a session
-     * from the default session context.
+     * Creates a {@code DefaultSessionRunner} that starts a new session in the
+     * default session context.
      *
-     * @param runnable a <code>TransactionRunnable</code>
+     * @param runnable the {@code TransactionRunnable} to run
      * @since 1.0.0
      */
     public DefaultSessionRunner(TransactionRunnable<T> runnable) {
@@ -60,10 +61,10 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>DefaultSessionRunner</code> that creates a session
-     * from the session context with the given name.
+     * Creates a {@code DefaultSessionRunner} that starts a new session in the
+     * session context with the given name.
      *
-     * @param runnable    a <code>TransactionRunnable</code>
+     * @param runnable    the {@code TransactionRunnable} to run
      * @param contextName the context name
      * @since 1.0.0
      */
@@ -73,10 +74,10 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>DefaultSessionRunner</code> that creates a session
-     * from the default session context and given session policy.
+     * Creates a {@code DefaultSessionRunner} that starts or joins a session in
+     * the default session context, depending on the session policy.
      *
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param sessionPolicy the session policy
      * @since 1.1.0
      */
@@ -86,10 +87,10 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * Creates a <code>DefaultSessionRunner</code> that creates a session
-     * from the session context with the given name and given session policy.
+     * Creates a {@code DefaultSessionRunner} that starts or joins a session in
+     * the session context with the given name, depending on the session policy.
      *
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param contextName   the context name
      * @param sessionPolicy the session policy
      * @since 1.1.0
@@ -100,17 +101,19 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>execute</code> starts a new session and executes some code
-     * in a transactional context.
+     * Runs a {@code TransactionRunnable} in a new session of the default
+     * session context.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
      *
      * @param <T>       the result type
-     * @param runnable  a <code>TransactionRunnable</code>
-     * @param arguments arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param runnable  the {@code TransactionRunnable} to run
+     * @param arguments the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T execute(TransactionRunnable<T> runnable, Object... arguments) throws SystemException {
@@ -118,18 +121,21 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeBeanManaged</code> starts a new session and
-     * executes some code in a transactional context using bean managed
-     * transaction management.
+     * Runs a {@code TransactionRunnable} in a new session of the default
+     * session context using bean-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
+     * Bean-managed transactions are only supported by session contexts
+     * configured with a JNDI data source.
      *
      * @param <T>       the result type
-     * @param runnable  a <code>TransactionRunnable</code>
-     * @param arguments arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param runnable  the {@code TransactionRunnable} to run
+     * @param arguments the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeBeanManaged(TransactionRunnable<T> runnable, Object... arguments) throws SystemException {
@@ -137,18 +143,19 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeContainerManaged</code> starts a new session and
-     * executes some code in a transactional context using container managed
-     * transaction management.
+     * Runs a {@code TransactionRunnable} in a new session of the default
+     * session context using container-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The runnable is called within a transaction whose commit and rollback
+     * are left to the container. Container-managed transactions are only
+     * supported by session contexts configured with a JNDI data source.
      *
      * @param <T>       the result type
-     * @param runnable  a <code>TransactionRunnable</code>
-     * @param arguments arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param runnable  the {@code TransactionRunnable} to run
+     * @param arguments the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeContainerManaged(TransactionRunnable<T> runnable, Object... arguments) throws SystemException {
@@ -156,18 +163,20 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>execute</code> starts a new session and executes some code
-     * in a transactional context.
+     * Runs a {@code TransactionRunnable} in a new session of the session
+     * context with the given name.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
      *
      * @param <T>         the result type
-     * @param runnable    a <code>TransactionRunnable</code>
+     * @param runnable    the {@code TransactionRunnable} to run
      * @param contextName the context name
-     * @param arguments   arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments   the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T execute(TransactionRunnable<T> runnable, String contextName, Object... arguments) throws SystemException {
@@ -175,19 +184,22 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeBeanManaged</code> starts a new session and
-     * executes some code in a transactional context using bean managed
-     * transaction management.
+     * Runs a {@code TransactionRunnable} in a new session of the session
+     * context with the given name using bean-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
+     * Bean-managed transactions are only supported by session contexts
+     * configured with a JNDI data source.
      *
      * @param <T>         the result type
-     * @param runnable    a <code>TransactionRunnable</code>
+     * @param runnable    the {@code TransactionRunnable} to run
      * @param contextName the context name
-     * @param arguments   arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments   the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeBeanManaged(TransactionRunnable<T> runnable, String contextName, Object... arguments) throws SystemException {
@@ -195,19 +207,20 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeContainerManaged</code> starts a new session and
-     * executes some code in a transactional context using container managed
-     * transaction management.
+     * Runs a {@code TransactionRunnable} in a new session of the session
+     * context with the given name using container-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The runnable is called within a transaction whose commit and rollback
+     * are left to the container. Container-managed transactions are only
+     * supported by session contexts configured with a JNDI data source.
      *
      * @param <T>         the result type
-     * @param runnable    a <code>TransactionRunnable</code>
+     * @param runnable    the {@code TransactionRunnable} to run
      * @param contextName the context name
-     * @param arguments   arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments   the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeContainerManaged(TransactionRunnable<T> runnable, String contextName, Object... arguments) throws SystemException {
@@ -216,18 +229,20 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
 
 
     /**
-     * A call to <code>execute</code> starts a new session and executes some code
-     * in a transactional context.
+     * Runs a {@code TransactionRunnable} in a new or existing session of the
+     * default session context, depending on the session policy.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
      *
      * @param <T>           the result type
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param sessionPolicy the session policy
-     * @param arguments     arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments     the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T execute(TransactionRunnable<T> runnable, SessionPolicy sessionPolicy, Object... arguments) throws SystemException {
@@ -235,19 +250,23 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeBeanManaged</code> starts a new session and
-     * executes some code in a transactional context using bean managed
-     * transaction management.
+     * Runs a {@code TransactionRunnable} in a new or existing session of the
+     * default session context, depending on the session policy using bean-
+     * managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
+     * Bean-managed transactions are only supported by session contexts
+     * configured with a JNDI data source.
      *
      * @param <T>           the result type
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param sessionPolicy the session policy
-     * @param arguments     arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments     the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeBeanManaged(TransactionRunnable<T> runnable, SessionPolicy sessionPolicy, Object... arguments) throws SystemException {
@@ -255,19 +274,21 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeContainerManaged</code> starts a new session and
-     * executes some code in a transactional context using container managed
-     * transaction management.
+     * Runs a {@code TransactionRunnable} in a new or existing session of the
+     * default session context, depending on the session policy using
+     * container-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The runnable is called within a transaction whose commit and rollback
+     * are left to the container. Container-managed transactions are only
+     * supported by session contexts configured with a JNDI data source.
      *
      * @param <T>           the result type
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param sessionPolicy the session policy
-     * @param arguments     arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments     the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeContainerManaged(TransactionRunnable<T> runnable, SessionPolicy sessionPolicy, Object... arguments) throws SystemException {
@@ -275,19 +296,21 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>execute</code> starts a new session with a given name and
-     * executes some code in a transactional context.
+     * Runs a {@code TransactionRunnable} in a new or existing session of the
+     * session context with the given name, depending on the session policy.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
      *
      * @param <T>           the result type
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param contextName   the context name
      * @param sessionPolicy the session policy
-     * @param arguments     arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments     the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T execute(TransactionRunnable<T> runnable, String contextName, SessionPolicy sessionPolicy, Object... arguments) throws SystemException {
@@ -295,20 +318,24 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeBeanManaged</code> starts a new session with
-     * a given name and executes some code in a transactional context using
-     * bean managed transaction management.
+     * Runs a {@code TransactionRunnable} in a new or existing session of the
+     * session context with the given name, depending on the session policy
+     * using bean-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The transaction is committed if the runnable completes normally, and
+     * rolled back if it throws an exception or the transaction is marked
+     * rollback-only.
+     * Bean-managed transactions are only supported by session contexts
+     * configured with a JNDI data source.
      *
      * @param <T>           the result type
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param contextName   the context name
      * @param sessionPolicy the session policy
-     * @param arguments     arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments     the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeBeanManaged(TransactionRunnable<T> runnable, String contextName, SessionPolicy sessionPolicy, Object... arguments) throws SystemException {
@@ -316,20 +343,22 @@ public class DefaultSessionRunner<T> extends BaseSessionRunner<T> {
     }
 
     /**
-     * A call to <code>executeContainerManaged</code> starts a new session with
-     * a given name and executes some code in a transactional context using
-     * container managed transaction management.
+     * Runs a {@code TransactionRunnable} in a new or existing session of the
+     * session context with the given name, depending on the session policy
+     * using container-managed transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * The runnable is called within a transaction whose commit and rollback
+     * are left to the container. Container-managed transactions are only
+     * supported by session contexts configured with a JNDI data source.
      *
      * @param <T>           the result type
-     * @param runnable      a <code>TransactionRunnable</code>
+     * @param runnable      the {@code TransactionRunnable} to run
      * @param contextName   the context name
      * @param sessionPolicy the session policy
-     * @param arguments     arguments that are passed to the executed code
-     * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @param arguments     the arguments passed to the runnable
+     * @return the result of the runnable
+     * @throws SystemException if the runnable throws an exception (which is
+     *                         wrapped) or an unexpected error occurs
      * @since 1.1.0
      */
     public static <T> T executeContainerManaged(TransactionRunnable<T> runnable, String contextName, SessionPolicy sessionPolicy, Object... arguments) throws SystemException {

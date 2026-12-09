@@ -20,6 +20,7 @@ package uk.co.brunella.qof.mapping;
 
 import uk.co.brunella.qof.adapter.MappingAdapter;
 import uk.co.brunella.qof.exception.ValidationException;
+import uk.co.brunella.qof.util.ClassLoaderLocal;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -31,8 +32,9 @@ import java.util.Set;
 
 public class MappingFactory {
 
-    private static Map<ClassLoader, Map<String, MappingClassInfo>> registeredResultMappers = new HashMap<>();
-    private static Map<ClassLoader, Map<String, MappingClassInfo>> registeredParameterMappers = new HashMap<>();
+    // mappers registered per class loader, built-in mappers are registered globally (null class loader)
+    private static final ClassLoaderLocal<Map<String, MappingClassInfo>> registeredResultMappers = new ClassLoaderLocal<>();
+    private static final ClassLoaderLocal<Map<String, MappingClassInfo>> registeredParameterMappers = new ClassLoaderLocal<>();
     private static Map<Class<?>, MappingClassInfo> defaultResultMappers = new HashMap<>();
 
     // ------- mapper registration -----------
@@ -157,8 +159,8 @@ public class MappingFactory {
         registerMapperWithDefault(type, mapping, types, registeredParameterMappers, defaultParameterMappers);
     }
 
-    private static void registerMapperWithDefault(String type, Class<?> mapping, Set<Class<?>> types, Map<ClassLoader, Map<String, MappingClassInfo>> registeredMappers, Map<Class<?>, MappingClassInfo> defaultParameterMappers) {
-        Map<String, MappingClassInfo> map = registeredMappers.computeIfAbsent(null, k -> new HashMap<>());
+    private static void registerMapperWithDefault(String type, Class<?> mapping, Set<Class<?>> types, ClassLoaderLocal<Map<String, MappingClassInfo>> registeredMappers, Map<Class<?>, MappingClassInfo> defaultParameterMappers) {
+        Map<String, MappingClassInfo> map = registeredMappers.computeIfAbsent(null, HashMap::new);
         MappingClassInfo info = new MappingClassInfo(mapping, types);
         map.put(type, info);
         for (Class<?> t : types) {
@@ -168,9 +170,9 @@ public class MappingFactory {
         }
     }
 
-    public static void registerMapper(ClassLoader classLoader, String type, MappingAdapter adapter) {
-        registerResultMapper(classLoader, type, adapter);
-        registerParameterMapper(classLoader, type, adapter);
+    public static void registerMapper(Class<?> caller, String type, MappingAdapter adapter) {
+        registerResultMapper(caller, type, adapter);
+        registerParameterMapper(caller, type, adapter);
     }
 
     public static void unregisterMapper(ClassLoader classLoader, String type) {
@@ -187,16 +189,16 @@ public class MappingFactory {
         registeredParameterMappers.remove(classLoader);
     }
 
-    private static void registerResultMapper(ClassLoader classLoader, String type, MappingAdapter adapter) {
-        registerMapper(classLoader, type, adapter, registeredResultMappers);
+    private static void registerResultMapper(Class<?> caller, String type, MappingAdapter adapter) {
+        registerMapper(caller, type, adapter, registeredResultMappers);
     }
 
-    private static void registerParameterMapper(ClassLoader classLoader, String type, MappingAdapter adapter) {
-        registerMapper(classLoader, type, adapter, registeredParameterMappers);
+    private static void registerParameterMapper(Class<?> caller, String type, MappingAdapter adapter) {
+        registerMapper(caller, type, adapter, registeredParameterMappers);
     }
 
-    private static void registerMapper(ClassLoader classLoader, String type, MappingAdapter adapter, Map<ClassLoader, Map<String, MappingClassInfo>> registeredMappers) {
-        Map<String, MappingClassInfo> map = registeredMappers.computeIfAbsent(classLoader, k -> new HashMap<>());
+    private static void registerMapper(Class<?> caller, String type, MappingAdapter adapter, ClassLoaderLocal<Map<String, MappingClassInfo>> registeredMappers) {
+        Map<String, MappingClassInfo> map = registeredMappers.computeIfAbsent(caller, HashMap::new);
         if (!map.containsKey(type)) {
             map.put(type, new MappingClassInfo(AdapterMapping.class, adapter.getTypes(), adapter));
         } else {

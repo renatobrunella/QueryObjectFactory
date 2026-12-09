@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class CollectionInsertTest {
 
@@ -20,7 +20,7 @@ public class CollectionInsertTest {
     private InsertQueries insertQueries;
     private List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         insertQueries = QueryObjectFactory.createQueryObject(InsertQueries.class);
         connection = MockConnectionFactory.getConnection();

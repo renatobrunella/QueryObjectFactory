@@ -21,45 +21,58 @@ package uk.co.brunella.qof.customizer;
 import org.objectweb.asm.Type;
 
 /**
- * Defines methods to customize the generation process.
+ * Customizes the generation of query object classes.
+ * <p>
+ * Set a customizer with {@code QueryObjectFactory.setCustomizer(Customizer)}.
  *
  * @see DefaultCustomizer
  */
 public interface Customizer {
     /**
-     * Customizes the type of <code>List</code> implementations.
+     * Returns the {@code List} implementation type used for {@code List} results.
+     * The class needs a no-argument constructor and, if an initial capacity is specified,
+     * a constructor that takes the initial capacity as an {@code int}.
      *
-     * @return list type
+     * @return list implementation type
      * @see java.util.List
      */
     Type getListType();
 
     /**
-     * Customizes the type of <code>Set</code> implementations.
+     * Returns the {@code Set} implementation type used for {@code Set} results.
+     * The class needs a no-argument constructor and, if an initial capacity is specified,
+     * a constructor that takes the initial capacity as an {@code int}.
      *
-     * @return set type
+     * @return set implementation type
      * @see java.util.Set
      */
     Type getSetType();
 
     /**
-     * Customizes the type of <code>Map</code> implementations.
+     * Returns the {@code Map} implementation type used for {@code Map} results.
+     * The class needs a no-argument constructor and, if an initial capacity is specified,
+     * a constructor that takes the initial capacity as an {@code int}.
      *
-     * @return map type
+     * @return map implementation type
      * @see java.util.Map
      */
     Type getMapType();
 
     /**
-     * Customizes the class name of the generated query object.
+     * Returns the fully qualified class name of the generated query object class.
+     * <p>
+     * If the class is in the same package as the query definition class, it is defined
+     * in that package and class loader. Otherwise it is defined in a child class loader
+     * of the query definition class's class loader and cannot access package-private
+     * members of the query definition class or interface.
      *
      * @param queryDefinitionClass query definition class or interface
-     * @return class name of the query object
+     * @return class name of the query object class
      */
     String getClassName(Class<?> queryDefinitionClass);
 
     /**
-     * Customizes the way the query class gets its database connection.
+     * Returns the customizer that defines how the query object obtains its database connection.
      *
      * @param queryDefinitionClass query definition class or interface
      * @return connection factory customizer instance

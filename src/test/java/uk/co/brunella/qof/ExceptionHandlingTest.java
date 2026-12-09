@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.dialect.OracleDialect;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
@@ -13,14 +13,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ExceptionHandlingTest {
 
     private Connection connection;
     private List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         connection = MockConnectionFactory.getConnection();
         log = ((MockConnectionData) connection).getLog();
@@ -211,6 +211,47 @@ public class ExceptionHandlingTest {
         assertEquals("prepareStatement(select * from ( select qof_row_.*, rownum qof_rownum_ from " +
                         "( select value from test where id = ? ) qof_row_ where rownum <= ?) where qof_rownum_ > ?)",
                 log.get(i++));
+    }
+
+    @Test
+    public void testPrepareStatementFailsSelectPagingWithoutLimit() {
+        QueryObjectFactory.setSQLDialect(new OracleDialect());
+        QueriesPaging queries = QueryObjectFactory.createQueryObject(QueriesPaging.class);
+        setValues("data1", "data2");
+        queries.setConnection(connection);
+        ((MockConnectionData) connection).setPrepareFails(true);
+        try {
+            queries.select("criteria");
+            fail("Should throw exception");
+        } catch (SQLException e) {
+            assertEquals("prepareStatement failed", e.getMessage());
+        }
+        assertTrue(queries.ungetConnectionCalled);
+        assertEquals(2, log.size());
+        int i = 0;
+        assertEquals("setPrepareFails(true)", log.get(i++));
+        assertEquals("prepareStatement(select value from test where id = ? )", log.get(i++));
+    }
+
+    @Test
+    public void testPrepareStatementFailsSelectPagingWithLimitOnly() {
+        QueryObjectFactory.setSQLDialect(new OracleDialect());
+        QueriesPaging queries = QueryObjectFactory.createQueryObject(QueriesPaging.class);
+        setValues("data1", "data2");
+        queries.setConnection(connection);
+        queries.setMaxResults(20);
+        ((MockConnectionData) connection).setPrepareFails(true);
+        try {
+            queries.select("criteria");
+            fail("Should throw exception");
+        } catch (SQLException e) {
+            assertEquals("prepareStatement failed", e.getMessage());
+        }
+        assertTrue(queries.ungetConnectionCalled);
+        assertEquals(2, log.size());
+        int i = 0;
+        assertEquals("setPrepareFails(true)", log.get(i++));
+        assertTrue(log.get(i++).startsWith("prepareStatement("));
     }
 
     @Test

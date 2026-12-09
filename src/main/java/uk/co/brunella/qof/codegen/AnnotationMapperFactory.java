@@ -32,8 +32,7 @@ import java.lang.reflect.Modifier;
 import java.util.*;
 
 /**
- * Internal - AnnotationMapperFactory creates mappings from annotations and
- * method definitions.
+ * Internal - creates mappers from the annotations and method definitions of a query definition class.
  */
 public final class AnnotationMapperFactory {
 

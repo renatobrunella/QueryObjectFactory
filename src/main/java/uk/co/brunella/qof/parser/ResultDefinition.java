@@ -19,45 +19,42 @@
 package uk.co.brunella.qof.parser;
 
 /**
- * Specification of a result definition.
+ * Result definition embedded in an SQL statement.
  */
 public interface ResultDefinition extends Definition {
 
     /**
-     * Returns an array of SQL column names.
-     * Can be empty.
+     * Returns the SQL column names.
      *
-     * @return array of SQL column names
+     * @return array of SQL column names, or {@code null} if there are none
      */
     String[] getColumns();
 
     /**
-     * Returns the name a field if the result is a Java bean.
+     * Returns the name of the field if the result is a Java Bean.
      *
-     * @return name of a field in a Java bean result.
+     * @return name of the field in a Java Bean result, or {@code null}
      */
     String getField();
 
     /**
-     * Returns the index of a parameter in a constructor.
+     * Returns the 1-based index of the constructor parameter.
      *
-     * @return parameter index in the constructor
+     * @return parameter index in the constructor, or 0 if the result is not a constructor parameter
      */
     int getConstructorParameter();
 
     /**
-     * Returns an array of SQL column indexes.
-     * Can be empty.
+     * Returns the SQL column indexes.
      *
-     * @return array of SQL column indexes
+     * @return array of SQL column indexes, or {@code null} if there are none
      */
     int[] getIndexes();
 
     /**
-     * Returns true if the result definition is for the key if the
-     * result is a map.
+     * Returns {@code true} if the result definition defines the key of a returned map.
      *
-     * @return map key
+     * @return {@code true} if the definition is a map key
      */
     boolean isMapKey();
 }

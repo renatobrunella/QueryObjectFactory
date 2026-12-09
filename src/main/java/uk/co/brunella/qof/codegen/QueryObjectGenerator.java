@@ -18,10 +18,10 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.Constants;
-import net.sf.cglib.core.*;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.Method;
 import uk.co.brunella.qof.BaseQuery;
 import uk.co.brunella.qof.Paging;
 import uk.co.brunella.qof.adapter.DynamicMappingAdapter;
@@ -32,6 +32,7 @@ import uk.co.brunella.qof.exception.ValidationException;
 import uk.co.brunella.qof.mapping.AdapterMapping;
 import uk.co.brunella.qof.mapping.Mapper;
 import uk.co.brunella.qof.mapping.Mapping;
+import uk.co.brunella.qof.mapping.MethodParameterInfo;
 import uk.co.brunella.qof.mapping.QueryType;
 import uk.co.brunella.qof.util.DefineClassHelper;
 import uk.co.brunella.qof.util.ReflectionUtils;
@@ -39,31 +40,25 @@ import uk.co.brunella.qof.util.ReflectionUtils;
 import java.io.*;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.sql.Connection;
 import java.util.*;
 
 /**
- * Internal - QueryObjectGenerator is the main generator class for query objects.
+ * Internal - generates query object implementation classes from query definition classes.
  */
 public class QueryObjectGenerator {
 
     /**
-     * Default fetch size used if not defined in query definition class.
+     * Default fetch size, used if the query definition class does not define one.
      */
     public static final int DEFAULT_FETCH_SIZE = 100;
 
     /**
-     * Default batch size used if not defined in query definition class.
+     * Default batch size, used if the query definition class does not define one.
      */
     public static final int DEFAULT_BATCH_SIZE = 100;
-    private static final String DEBUG_LOCATION_PROPERTY = "cglib.debugLocation";
-    private static String debugLocation;
-
-    static {
-        debugLocation = System.getProperty(DEBUG_LOCATION_PROPERTY);
-    }
+    private static final String debugLocation = DefineClassHelper.getDebugLocation();
 
     private Customizer customizer;
     private Class<?> queryDefinitionClass;
@@ -72,7 +67,7 @@ public class QueryObjectGenerator {
     private Map<String, FieldInfo> fields = new HashMap<String, FieldInfo>();
     private SQLDialect sqlDialect;
     private boolean implementPaging;
-    private Method postGetConnectionMethod;
+    private java.lang.reflect.Method postGetConnectionMethod;
 
     public QueryObjectGenerator(Customizer customizer, SQLDialect sqlDialect) {
         this.customizer = customizer;
@@ -91,7 +86,7 @@ public class QueryObjectGenerator {
         return implementPaging;
     }
 
-    public Method getPostGetConnectionMethod() {
+    public java.lang.reflect.Method getPostGetConnectionMethod() {
         return postGetConnectionMethod;
     }
 
@@ -120,8 +115,8 @@ public class QueryObjectGenerator {
                 printDebugInfo(queryDefinitionClass, mappers);
             }
 
-            DebuggingClassWriter cw = new DebuggingClassWriter(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES);
-            ClassEmitter ce = new ClassEmitter(cw);
+            ClassWriter cw = new GeneratedClassWriter(queryDefinitionClass);
+            ClassGenerator ce = new ClassGenerator(cw);
 
             beginClass(ce);
             addStaticInitializer(ce, mappers);
@@ -136,7 +131,7 @@ public class QueryObjectGenerator {
             }
             endClass(ce);
 
-            return DefineClassHelper.defineClass(className, cw.toByteArray(), queryDefinitionClass.getClassLoader());
+            return DefineClassHelper.defineClass(className, cw.toByteArray(), queryDefinitionClass);
 
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -165,7 +160,7 @@ public class QueryObjectGenerator {
         }
     }
 
-    private void beginClass(ClassEmitter ce) {
+    private void beginClass(ClassGenerator ce) {
         List<Type> interfaceTypes = new ArrayList<Type>();
         interfaceTypes.add(Type.getType(BaseQuery.class));
         if (queryDefinitionClass.isInterface()) {
@@ -174,23 +169,26 @@ public class QueryObjectGenerator {
         if (implementPaging) {
             interfaceTypes.add(Type.getType(Paging.class));
         }
-        ce.begin_class(Constants.V1_2, Constants.ACC_PUBLIC, customizer.getClassName(queryDefinitionClass), Type
+        ce.beginClass(ClassGenerator.CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC, customizer.getClassName(queryDefinitionClass), Type
                 .getType(superClass), interfaceTypes.toArray(new Type[interfaceTypes.size()]), "<generated>");
     }
 
-    private void endClass(ClassEmitter ce) {
-        ce.end_class();
+    private void endClass(ClassGenerator ce) {
+        ce.endClass();
     }
 
-    private void addQueryMethod(ClassEmitter ce, Mapper mapper) {
-        CodeEmitter co;
+    private void addQueryMethod(ClassGenerator ce, Mapper mapper) {
+        MethodGenerator co;
         // int numberOfPersons() throws SQLException
 
-        int access = Constants.ACC_PUBLIC;
+        int access = Opcodes.ACC_PUBLIC;
         if (Modifier.isProtected(mapper.getMethod().getModifiers())) {
-            access = Constants.ACC_PROTECTED;
+            access = Opcodes.ACC_PROTECTED;
         }
-        co = ce.begin_method(access, mapper.getMethod().getSignature(), new Type[]{uk.co.brunella.qof.codegen.Constants.TYPE_SQLException});
+        String[] parameterNames = Arrays.stream(mapper.getMethod().getParameterInfos())
+                .map(MethodParameterInfo::getName).toArray(String[]::new);
+        co = ce.beginMethod(access, mapper.getMethod().getSignature(),
+                new Type[]{uk.co.brunella.qof.codegen.Constants.TYPE_SQLException}, parameterNames);
 
         QueryType queryType = mapper.getQueryType();
         if (queryType == QueryType.QUERY) {
@@ -203,18 +201,18 @@ public class QueryObjectGenerator {
             throw new RuntimeException("Not supported query type: " + queryType);
         }
 
-        co.end_method();
+        co.endMethod();
     }
 
-    private void addToString(ClassEmitter ce) {
-        CodeEmitter co;
-        co = ce.begin_method(Constants.ACC_PUBLIC, uk.co.brunella.qof.codegen.Constants.SIG_toString, null);
+    private void addToString(ClassGenerator ce) {
+        MethodGenerator co;
+        co = ce.beginMethod(Opcodes.ACC_PUBLIC, uk.co.brunella.qof.codegen.Constants.SIG_toString, null);
         co.push("QueryObject generated from " + queryDefinitionClass.getName());
-        co.return_value();
-        co.end_method();
+        co.returnValue();
+        co.endMethod();
     }
 
-    private void addBaseQueryMethods(ClassEmitter ce) {
+    private void addBaseQueryMethods(ClassGenerator ce) {
         customizer.getConnectionFactoryCustomizer(queryDefinitionClass).emitGetConnection(queryDefinitionClass, superClass, ce);
         customizer.getConnectionFactoryCustomizer(queryDefinitionClass).emitUngetConnection(queryDefinitionClass, superClass, ce);
         customizer.getConnectionFactoryCustomizer(queryDefinitionClass).emitSetConnection(queryDefinitionClass, superClass, ce);
@@ -222,7 +220,7 @@ public class QueryObjectGenerator {
         addGetterAndSetter(ce, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_BATCH_SIZE, "I");
     }
 
-    private void addPagingMethods(ClassEmitter ce) {
+    private void addPagingMethods(ClassGenerator ce) {
         addFieldIfNeeded(ce, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_FIRST_RESULT, uk.co.brunella.qof.codegen.Constants.TYPE_int);
         addFieldIfNeeded(ce, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_MAX_RESULTS, uk.co.brunella.qof.codegen.Constants.TYPE_int);
 
@@ -230,81 +228,81 @@ public class QueryObjectGenerator {
         addSetterForPaging(ce, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_MAX_RESULTS, "I");
     }
 
-    private void addGetterAndSetter(ClassEmitter ce, String fieldName, String fieldType) {
+    private void addGetterAndSetter(ClassGenerator ce, String fieldName, String fieldType) {
         addGetter(ce, fieldName, fieldType);
         addSetter(ce, fieldName, fieldType);
     }
 
-    private void addSetterForPaging(ClassEmitter ce, String fieldName, String fieldType) {
-        CodeEmitter co;
-        Signature signature;
+    private void addSetterForPaging(ClassGenerator ce, String fieldName, String fieldType) {
+        MethodGenerator co;
+        Method signature;
         // void setField(type)
-        signature = new Signature("set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1), "("
+        signature = new Method("set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1), "("
                 + fieldType + ")Luk/co/brunella/qof/Paging;");
-        co = ce.begin_method(Constants.ACC_PUBLIC, signature, null);
-        co.load_this();
-        co.load_arg(0);
+        co = ce.beginMethod(Opcodes.ACC_PUBLIC, signature, null, new String[]{fieldName});
+        co.loadThis();
+        co.loadArg(0);
         emitPutField(co, fieldName);
-        co.load_this();
-        co.return_value();
-        co.end_method();
+        co.loadThis();
+        co.returnValue();
+        co.endMethod();
     }
 
-    private void addSetter(ClassEmitter ce, String fieldName, String fieldType) {
-        CodeEmitter co;
-        Signature signature;
+    private void addSetter(ClassGenerator ce, String fieldName, String fieldType) {
+        MethodGenerator co;
+        Method signature;
         // void setField(type)
-        signature = new Signature("set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1), "("
+        signature = new Method("set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1), "("
                 + fieldType + ")V");
-        co = ce.begin_method(Constants.ACC_PUBLIC, signature, null);
-        co.load_this();
-        co.load_arg(0);
+        co = ce.beginMethod(Opcodes.ACC_PUBLIC, signature, null, new String[]{fieldName});
+        co.loadThis();
+        co.loadArg(0);
         emitPutField(co, fieldName);
-        co.return_value();
-        co.end_method();
+        co.returnValue();
+        co.endMethod();
     }
 
-    private void addGetter(ClassEmitter ce, String fieldName, String fieldType) {
-        CodeEmitter co;
-        Signature signature;
+    private void addGetter(ClassGenerator ce, String fieldName, String fieldType) {
+        MethodGenerator co;
+        Method signature;
         // type getField()
-        signature = new Signature("get" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1), "()"
+        signature = new Method("get" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1), "()"
                 + fieldType);
-        co = ce.begin_method(Constants.ACC_PUBLIC, signature, null);
-        co.load_this();
+        co = ce.beginMethod(Opcodes.ACC_PUBLIC, signature, null);
+        co.loadThis();
         emitGetField(co, fieldName);
-        co.return_value();
-        co.end_method();
+        co.returnValue();
+        co.endMethod();
     }
 
-    private void addStaticInitializer(ClassEmitter ce, List<Mapper> mappers) {
+    private void addStaticInitializer(ClassGenerator ce, List<Mapper> mappers) {
         // create a private static final field for each dynamic adapter
         Set<Class<?>> dynamicAdapters = getDynamicAdapterClasses(mappers);
         if (dynamicAdapters.size() > 0) {
             // static initializer
-            CodeEmitter co = ce.begin_static();
+            MethodGenerator co = ce.beginStaticInit();
             for (Class<?> dynamicAdapterClass : dynamicAdapters) {
                 String fieldName = getAdapterFieldName(dynamicAdapterClass);
                 Type fieldType = Type.getType(dynamicAdapterClass);
-                ce.declare_field(Constants.PRIVATE_FINAL_STATIC, fieldName, fieldType, null);
-                co.new_instance(fieldType);
+                ce.declareField((Opcodes.ACC_PRIVATE | Opcodes.ACC_FINAL | Opcodes.ACC_STATIC), fieldName, fieldType, null);
+                co.newInstance(fieldType);
                 co.dup();
-                co.invoke_constructor(fieldType);
-                co.putfield(fieldName);
+                co.invokeConstructor(fieldType);
+                co.putField(fieldName);
             }
-            co.return_value();
-            co.end_method();
+            co.returnValue();
+            co.endMethod();
         }
     }
 
-    private void addConstructorAndFields(ClassEmitter ce) {
+    private void addConstructorAndFields(ClassGenerator ce) {
         // fields
         if (!isFieldInDefinitionClass(uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_BATCH_SIZE)) {
-            ce.declare_field(Constants.ACC_PUBLIC + Constants.ACC_FINAL + Constants.ACC_STATIC,
+            ce.declareField(Opcodes.ACC_PUBLIC + Opcodes.ACC_FINAL + Opcodes.ACC_STATIC,
                     uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_BATCH_SIZE, uk.co.brunella.qof.codegen.Constants.TYPE_int, Integer.valueOf(DEFAULT_BATCH_SIZE));
         }
         if (!isFieldInDefinitionClass(uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_FETCH_SIZE)) {
-            ce.declare_field(Constants.ACC_PUBLIC + Constants.ACC_FINAL + Constants.ACC_STATIC,
+            ce.declareField(Opcodes.ACC_PUBLIC + Opcodes.ACC_FINAL + Opcodes.ACC_STATIC,
                     uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_FETCH_SIZE, uk.co.brunella.qof.codegen.Constants.TYPE_int, Integer.valueOf(DEFAULT_FETCH_SIZE));
         }
 
@@ -313,48 +311,54 @@ public class QueryObjectGenerator {
         addFieldIfNeeded(ce, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_BATCH_SIZE, uk.co.brunella.qof.codegen.Constants.TYPE_int);
         addFieldIfNeeded(ce, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_FETCH_SIZE, uk.co.brunella.qof.codegen.Constants.TYPE_int);
 
-        CodeEmitter co;
+        MethodGenerator co;
         // init method
-        co = ce.begin_method(Constants.ACC_PUBLIC, uk.co.brunella.qof.codegen.Constants.SIG_init, null);
-        co.load_this();
+        co = ce.beginMethod(Opcodes.ACC_PUBLIC, uk.co.brunella.qof.codegen.Constants.SIG_init, null);
+        co.loadThis();
         if (isFieldInDefinitionClass(uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_BATCH_SIZE)) {
             co.push(getFieldValue(uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_BATCH_SIZE));
         } else {
             co.push(DEFAULT_BATCH_SIZE);
         }
         emitPutField(co, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_BATCH_SIZE);
-        co.load_this();
+        co.loadThis();
         if (isFieldInDefinitionClass(uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_FETCH_SIZE)) {
             co.push(getFieldValue(uk.co.brunella.qof.codegen.Constants.FIELD_NAME_DEFAULT_FETCH_SIZE));
         } else {
             co.push(DEFAULT_FETCH_SIZE);
         }
         emitPutField(co, uk.co.brunella.qof.codegen.Constants.FIELD_NAME_FETCH_SIZE);
-        co.return_value();
-        co.end_method();
+        co.returnValue();
+        co.endMethod();
 
         Constructor<?>[] superConstructors = superClass.getDeclaredConstructors();
         for (Constructor<?> superConstuctor : superConstructors) {
-            addConstructor(ce, superConstuctor);
+            // private constructors can't be called from a subclass
+            if (!Modifier.isPrivate(superConstuctor.getModifiers())) {
+                addConstructor(ce, superConstuctor);
+            }
         }
     }
 
-    private void addConstructor(ClassEmitter ce, Constructor<?> superConstructor) {
-        Signature sigConstructor = ReflectionUtils.getConstructorSignature(superConstructor);
-        CodeEmitter co = ce.begin_method(superConstructor.getModifiers(), sigConstructor, null);
-        co.load_this();
+    private void addConstructor(ClassGenerator ce, Constructor<?> superConstructor) {
+        Method sigConstructor = ReflectionUtils.getConstructorSignature(superConstructor);
+        // always public - the query object is instantiated by QOF, also if the superclass constructor
+        // is protected or package-private
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, sigConstructor, null,
+                ReflectionUtils.getParameterNames(superConstructor));
+        co.loadThis();
         for (int i = 0; i < superConstructor.getParameterTypes().length; i++) {
-            co.load_arg(i);
+            co.loadArg(i);
         }
-        co.invoke_constructor(ce.getSuperType(), sigConstructor);
+        co.invokeConstructor(ce.getSuperType(), sigConstructor);
         // call init
-        co.load_this();
-        co.invoke_virtual_this(uk.co.brunella.qof.codegen.Constants.SIG_init);
-        co.return_value();
-        co.end_method();
+        co.loadThis();
+        co.invokeVirtualThis(uk.co.brunella.qof.codegen.Constants.SIG_init);
+        co.returnValue();
+        co.endMethod();
     }
 
-    private void addFieldIfNeeded(ClassEmitter ce, String fieldName, Type fieldType) {
+    private void addFieldIfNeeded(ClassGenerator ce, String fieldName, Type fieldType) {
         Field field = null;
         try {
             field = superClass.getDeclaredField(fieldName);
@@ -368,8 +372,8 @@ public class QueryObjectGenerator {
         } catch (SecurityException | NoSuchFieldException ignored) {
         }
         if (field == null) {
-            ce.declare_field(Constants.ACC_PRIVATE, fieldName, fieldType, null);
-            fields.put(fieldName, new FieldInfo(/*Constants.ACC_PRIVATE,*/ fieldName, ce.getClassType(), fieldType));
+            ce.declareField(Opcodes.ACC_PRIVATE, fieldName, fieldType, null);
+            fields.put(fieldName, new FieldInfo(/*Opcodes.ACC_PRIVATE,*/ fieldName, ce.getClassType(), fieldType));
         } else {
             fields.put(fieldName, new FieldInfo(/*field.getModifiers(),*/ fieldName, Type.getType(superClass), fieldType));
         }
@@ -436,21 +440,21 @@ public class QueryObjectGenerator {
         }
     }
 
-    public void emitGetField(CodeEmitter co, String fieldName) {
+    public void emitGetField(MethodGenerator co, String fieldName) {
         FieldInfo info = fields.get(fieldName);
-        co.getfield(info.owner, info.name, info.type);
+        co.getField(info.owner, info.name, info.type);
     }
 
-    public void emitPutField(CodeEmitter co, String fieldName) {
+    public void emitPutField(MethodGenerator co, String fieldName) {
         FieldInfo info = fields.get(fieldName);
-        co.putfield(info.owner, info.name, info.type);
+        co.putField(info.owner, info.name, info.type);
     }
 
-    private Method findPostGetConnectionMethod(Class<?> queryDefinitionClass) {
+    private java.lang.reflect.Method findPostGetConnectionMethod(Class<?> queryDefinitionClass) {
         Class<?> clazz = queryDefinitionClass;
         while (clazz != null) {
             try {
-                Method method = clazz.getDeclaredMethod(uk.co.brunella.qof.codegen.Constants.SIG_postGetConnection.getName(), Connection.class);
+                java.lang.reflect.Method method = clazz.getDeclaredMethod(uk.co.brunella.qof.codegen.Constants.SIG_postGetConnection.getName(), Connection.class);
                 return method;
             } catch (SecurityException e) {
             } catch (NoSuchMethodException e) {

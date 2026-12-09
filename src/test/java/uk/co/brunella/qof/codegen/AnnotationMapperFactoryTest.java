@@ -1,12 +1,12 @@
 package uk.co.brunella.qof.codegen;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.Query;
 import uk.co.brunella.qof.exception.ValidationException;
 
 import java.lang.reflect.Method;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class AnnotationMapperFactoryTest {
 

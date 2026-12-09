@@ -1,10 +1,10 @@
 package uk.co.brunella.qof.parser;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.exception.SqlParserException;
 import uk.co.brunella.qof.exception.ValidationException;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class SqlParserTest {
 

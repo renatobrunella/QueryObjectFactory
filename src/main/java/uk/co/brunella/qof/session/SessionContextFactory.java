@@ -29,12 +29,13 @@ import java.util.Hashtable;
 import java.util.Map;
 
 /**
- * Implementation of a session context factory.
+ * Creates, caches and configures {@code SessionContext} objects.
+ * <p>
+ * Each session context is identified by a name. The no-argument methods
+ * operate on the default session context, named
+ * {@link SessionContext#DEFAULT_CONTEXT_NAME}.
  *
- * <code>SessionContextFactory</code> provides factory methods to create and cache
- * <code>SessionContext</code> objects.
- *
- * <p>The <code>SessionContextFactory</code> can be used in the following way:</p>
+ * <p>The {@code SessionContextFactory} can be used as follows:</p>
  *
  * <blockquote><pre>
  * DataSource ds = ... // get the data source from somewhere
@@ -75,7 +76,8 @@ public class SessionContextFactory {
     }
 
     /**
-     * Creates and returns the default <code>SessionContext</code>.
+     * Returns the default {@code SessionContext}, creating it if it does not
+     * exist yet.
      *
      * @return the session context
      * @since 1.0.0
@@ -85,7 +87,8 @@ public class SessionContextFactory {
     }
 
     /**
-     * Creates and returns the <code>SessionContext</code> for a given context name.
+     * Returns the {@code SessionContext} with the given name, creating it if it
+     * does not exist yet.
      *
      * @param contextName the context name
      * @return the session context
@@ -96,7 +99,7 @@ public class SessionContextFactory {
     }
 
     /**
-     * Removes the default <code>SessionContext</code>.
+     * Removes the default {@code SessionContext} from the cache.
      *
      * @since 1.1.0
      */
@@ -105,12 +108,12 @@ public class SessionContextFactory {
     }
 
     /**
-     * Removes the <code>SessionContext</code> with a given name.
+     * Removes the {@code SessionContext} with the given name from the cache.
      *
      * @param contextName the context name
      * @since 1.1.0
      */
-    public static void removeContext(String contextName) {
+    public synchronized static void removeContext(String contextName) {
         sessionContextMap.remove(contextName);
     }
 
@@ -121,6 +124,35 @@ public class SessionContextFactory {
             sessionContextMap.put(contextName, sessionContext);
         }
         return sessionContext;
+    }
+
+    /*
+     * Returns the context with the given name, creating it as the given type if it doesn't exist yet.
+     * Fails if the context already exists as a different type, e.g. setJndiDataSource() for a context
+     * that was configured with setDataSource() or created by getContext() before.
+     */
+    private synchronized static <C extends BaseSessionContext> C getContextOfType(String contextName,
+                                                                                 Class<C> sessionContextClass) {
+        // contexts that don't exist yet are created as data source contexts unless a JNDI context is requested
+        Class<?> createClass = sessionContextClass == JndiSessionContext.class
+                ? JndiSessionContext.class : DefaultSessionContext.class;
+        SessionContext sessionContext = getContext(contextName, createClass);
+        if (!sessionContextClass.isInstance(sessionContext)) {
+            throw new IllegalStateException("Session context " + contextName + " already exists as "
+                    + describe(sessionContext.getClass()) + " and cannot be configured as "
+                    + describe(sessionContextClass) + "; remove it first");
+        }
+        return sessionContextClass.cast(sessionContext);
+    }
+
+    private static String describe(Class<?> sessionContextClass) {
+        if (sessionContextClass == JndiSessionContext.class) {
+            return "a JNDI data source context";
+        } else if (sessionContextClass == DefaultSessionContext.class) {
+            return "a data source context";
+        } else {
+            return sessionContextClass.getName();
+        }
     }
 
     private static SessionContext createSessionContext(Class<?> sessionContextClass, String contextName) {
@@ -134,7 +166,7 @@ public class SessionContextFactory {
     }
 
     /**
-     * Registers a <code>DataSource</code> with the default session context.
+     * Registers a {@code DataSource} with the default session context.
      *
      * @param dataSource the data source
      * @since 1.0.0
@@ -144,21 +176,24 @@ public class SessionContextFactory {
     }
 
     /**
-     * Registers a <code>DataSource</code> with the specified session context.
+     * Registers a {@code DataSource} with the session context with the given name.
      *
      * @param contextName the session context name
      * @param dataSource  the data source
      * @since 1.0.0
      */
     public static void setDataSource(String contextName, DataSource dataSource) {
-        ((DefaultSessionContext) getContext(contextName)).setDataSource(dataSource);
+        getContextOfType(contextName, DefaultSessionContext.class).setDataSource(dataSource);
     }
 
     /**
      * Registers a JNDI data source with the default session context.
+     * <p>
+     * The data source is looked up each time a session starts. A transaction
+     * management type of {@code NONE} is treated as {@code BEAN}.
      *
      * @param jndiName                  the JNDI name of the data source
-     * @param jndiProperties            the properties for <code>InitialContext</code>
+     * @param jndiProperties            the environment properties for the {@code InitialContext}
      * @param transactionManagementType the transaction management type
      * @since 1.1.0
      */
@@ -167,26 +202,29 @@ public class SessionContextFactory {
     }
 
     /**
-     * Registers a JNDI data source with the specified session context.
+     * Registers a JNDI data source with the session context with the given name.
+     * <p>
+     * The data source is looked up each time a session starts. A transaction
+     * management type of {@code NONE} is treated as {@code BEAN}.
      *
      * @param contextName               the session context name
      * @param jndiName                  the JNDI name of the data source
-     * @param jndiProperties            the properties for <code>InitialContext</code>
+     * @param jndiProperties            the environment properties for the {@code InitialContext}
      * @param transactionManagementType the transaction management type
      * @see TransactionManagementType
      * @since 1.1.0
      */
     public static void setJndiDataSource(String contextName, String jndiName, Hashtable<?, ?> jndiProperties, TransactionManagementType transactionManagementType) {
-        JndiSessionContext sessionContext = (JndiSessionContext) getContext(contextName, JndiSessionContext.class);
+        JndiSessionContext sessionContext = getContextOfType(contextName, JndiSessionContext.class);
         sessionContext.setJndiDataSource(jndiName, jndiProperties, transactionManagementType);
     }
 
     /**
-     * Registers a <code>SessionConnectionHandler</code> with the default session context.
+     * Registers a {@code SessionConnectionHandler} with the default session context.
      * <p>
-     * The default handler is <code>DefaultSessionConnectionHandler</code>.
+     * If no handler is registered, a {@code DefaultSessionConnectionHandler} is used.
      *
-     * @param sessionConnectionHandler the session connection handler
+     * @param sessionConnectionHandler the session connection handler, or {@code null} to use the default handler
      * @see DefaultSessionConnectionHandler
      * @since 1.0.0
      */
@@ -195,26 +233,29 @@ public class SessionContextFactory {
     }
 
     /**
-     * Registers a <code>SessionConnectionHandler</code> with the specified session context.
+     * Registers a {@code SessionConnectionHandler} with the session context with the given name.
      * <p>
-     * The default handler is <code>DefaultSessionConnectionHandler</code>.
+     * If no handler is registered, a {@code DefaultSessionConnectionHandler} is used.
      *
      * @param contextName              the session context name
-     * @param sessionConnectionHandler the session connection handler if null use the default handler
+     * @param sessionConnectionHandler the session connection handler, or {@code null} to use the default handler
      * @see DefaultSessionConnectionHandler
      * @since 1.0.0
      */
     public static void setSessionConnectionHandler(String contextName, SessionConnectionHandler sessionConnectionHandler) {
-        ((BaseSessionContext) getContext(contextName)).setSessionConnectionHandler(sessionConnectionHandler);
+        getContextOfType(contextName, BaseSessionContext.class).setSessionConnectionHandler(sessionConnectionHandler);
     }
 
     /**
-     * Sets the auto commit policy of the connection for the default session context.
+     * Sets the auto-commit policy for connections of the default session context.
      * <p>
-     * The default behaviour is to call <code>connection.setAutoCommit(false)</code>.
+     * By default, {@code connection.setAutoCommit(false)} is called on each new
+     * connection. The policy has no effect if a custom
+     * {@code SessionConnectionHandler} is registered, or for a JNDI data source
+     * with container-managed transactions (where auto-commit is never changed).
      *
-     * @param setAutoCommitToFalse If true <code>setAutoCommit(false)</code> of the connection is called.
-     *                             If false <code>setAutoCommit</code> of the connection is not called.
+     * @param setAutoCommitToFalse if {@code true}, {@code setAutoCommit(false)} is called on each new
+     *                             connection; if {@code false}, {@code setAutoCommit} is not called
      * @since 1.0.0
      */
     public static void setAutoCommitPolicy(boolean setAutoCommitToFalse) {
@@ -222,17 +263,20 @@ public class SessionContextFactory {
     }
 
     /**
-     * Sets the auto commit policy of the connection for the specified session context.
+     * Sets the auto-commit policy for connections of the session context with the given name.
      * <p>
-     * The default behaviour is to call <code>connection.setAutoCommit(false)</code>.
+     * By default, {@code connection.setAutoCommit(false)} is called on each new
+     * connection. The policy has no effect if a custom
+     * {@code SessionConnectionHandler} is registered, or for a JNDI data source
+     * with container-managed transactions (where auto-commit is never changed).
      *
      * @param contextName          the session context name
-     * @param setAutoCommitToFalse If true <code>setAutoCommit(false)</code> of the connection is called.
-     *                             If false <code>setAutoCommit</code> of the connection is not called.
+     * @param setAutoCommitToFalse if {@code true}, {@code setAutoCommit(false)} is called on each new
+     *                             connection; if {@code false}, {@code setAutoCommit} is not called
      * @since 1.0.0
      */
     public static void setAutoCommitPolicy(String contextName, boolean setAutoCommitToFalse) {
-        ((BaseSessionContext) getContext(contextName)).setAutoCommitPolicy(setAutoCommitToFalse);
+        getContextOfType(contextName, BaseSessionContext.class).setAutoCommitPolicy(setAutoCommitToFalse);
     }
 
     private enum SessionState {
@@ -240,9 +284,10 @@ public class SessionContextFactory {
     }
 
     /**
-     * Internal default implementation of <code>SessionContext</code>.
+     * Internal {@code SessionContext} implementation that uses a registered
+     * {@code DataSource}.
      * <p>
-     * Uses a <code>ThreadLocal</code> field to handle sessions for different threads.
+     * Supports only the transaction management type {@code NONE}.
      */
     protected static class DefaultSessionContext extends BaseSessionContext {
 
@@ -274,9 +319,8 @@ public class SessionContextFactory {
     }
 
     /**
-     * Internal JNDI implementation of <code>SessionContext</code>.
-     * <p>
-     * Uses a <code>ThreadLocal</code> field to handle sessions for different threads.
+     * Internal {@code SessionContext} implementation that looks up its
+     * {@code DataSource} via JNDI.
      */
     protected static class JndiSessionContext extends BaseSessionContext {
 
@@ -349,9 +393,9 @@ public class SessionContextFactory {
     }
 
     /**
-     * Internal base implementation of <code>SessionContext</code>.
+     * Internal base implementation of {@code SessionContext}.
      * <p>
-     * Uses a <code>ThreadLocal</code> field to handle sessions for different threads.
+     * Uses a {@code ThreadLocal} field to hold a separate session for each thread.
      */
     protected static abstract class BaseSessionContext implements SessionContext, SessionContextExt {
 
@@ -531,14 +575,15 @@ public class SessionContextFactory {
     }
 
     /**
-     * Internal implementation of <code>UserTransaction</code>.
+     * Internal {@code UserTransaction} implementation that commits and rolls
+     * back the JDBC connection.
      */
     protected static class DefaultUserTransaction extends BaseUserTransaction implements UserTransaction {
 
         private Connection connection;
 
         /**
-         * Constructs a DefaultUserTransaction object.
+         * Constructs a {@code DefaultUserTransaction}.
          *
          * @param session    the current session
          * @param connection the current database connection
@@ -599,12 +644,13 @@ public class SessionContextFactory {
     }
 
     /**
-     * Internal no-op implementation of <code>UserTransaction</code>.
+     * Internal {@code UserTransaction} implementation that does not commit or
+     * roll back the JDBC connection; used when the container manages the transaction.
      */
     protected static class NoOpUserTransaction extends BaseUserTransaction implements UserTransaction {
 
         /**
-         * Constructs a NoOpUserTransaction object.
+         * Constructs a {@code NoOpUserTransaction}.
          *
          * @param session the current session
          */
@@ -648,7 +694,7 @@ public class SessionContextFactory {
     }
 
     /**
-     * Internal base implementation of <code>UserTransaction</code>.
+     * Internal base implementation of {@code UserTransaction}.
      */
     protected static abstract class BaseUserTransaction implements UserTransaction {
 

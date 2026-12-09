@@ -18,33 +18,30 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.Method;
 import uk.co.brunella.qof.adapter.DynamicMappingAdapter;
 import uk.co.brunella.qof.adapter.GeneratorMappingAdapter;
 import uk.co.brunella.qof.mapping.*;
 import uk.co.brunella.qof.util.ReflectionUtils;
 
-import java.lang.reflect.Method;
 
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Internal - ParameterMappingGenerator is the generator class for parameter mappings.
+ * Internal - generates the code that sets the parameters of a prepared statement from method arguments.
  */
 public class ParameterMappingGenerator implements MappingVisitor, NumberMappingVisitor, CharacterMappingVisitor,
         DateTimeMappingVisitor {
 
-    private CodeEmitter co;
+    private MethodGenerator co;
     private Local preparedStatement;
     private Local[] currentCollectionObj;
     private int[] collectionIndexes;
     private Local parameterIndexOffset;
 
-    public ParameterMappingGenerator(CodeEmitter co, Local statement, Local[] currentCollectionObjs,
+    public ParameterMappingGenerator(MethodGenerator co, Local statement, Local[] currentCollectionObjs,
                                      MethodParameterInfo[] parameterInfos, Local parameterIndexOffset) {
         this.co = co;
         this.preparedStatement = statement;
@@ -58,17 +55,17 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
         }
     }
 
-    private void loadValue(int argIndex, Method[] getters, boolean usesCollection, boolean checkForNulls) {
+    private void loadValue(int argIndex, java.lang.reflect.Method[] getters, boolean usesCollection, boolean checkForNulls) {
         // is the parameter already on the stack?
         if (argIndex >= 0) {
             // if (currentCollectionObj == null) {
             if (!usesCollection) {
                 // load value from a method parameter
-                co.load_arg(argIndex);
+                co.loadArg(argIndex);
             } else {
                 // load value from the current object of the iterator
-                co.load_local(currentCollectionObj[findIndex(argIndex)]);
-                // co.checkcast(Type.getType(getter.getDeclaringClass()));
+                co.loadLocal(currentCollectionObj[findIndex(argIndex)]);
+                // co.checkCast(Type.getType(getter.getDeclaringClass()));
             }
         }
         // invoke the getters
@@ -76,45 +73,45 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
             // does it return a primitive or is there no chaining?
             if (!checkForNulls || getters.length == 1 || getters[getters.length - 1].getReturnType().isPrimitive()) {
                 // cannot return null - might throw NullPointerException
-                for (Method getter : getters) {
+                for (java.lang.reflect.Method getter : getters) {
                     Type owner = Type.getType(getter.getDeclaringClass());
-                    Signature signature = ReflectionUtils.getMethodSignature(getter);
+                    Method signature = ReflectionUtils.getMethodSignature(getter);
                     if (getter.getDeclaringClass().isInterface()) {
-                        co.invoke_interface(owner, signature);
+                        co.invokeInterface(owner, signature);
                     } else {
-                        co.invoke_virtual(owner, signature);
+                        co.invokeVirtual(owner, signature);
                     }
                 }
             } else {
-                Label labelNull = co.make_label();
+                Label labelNull = co.newLabel();
                 Local temp = null;
                 for (int i = 0; i < getters.length; i++) {
                     boolean isLast = i == getters.length - 1;
-                    Method getter = getters[i];
+                    java.lang.reflect.Method getter = getters[i];
                     if (temp != null) {
-                        co.load_local(temp);
+                        co.loadLocal(temp);
                     }
                     Type owner = Type.getType(getter.getDeclaringClass());
-                    Signature signature = ReflectionUtils.getMethodSignature(getter);
+                    Method signature = ReflectionUtils.getMethodSignature(getter);
                     if (getter.getDeclaringClass().isInterface()) {
-                        co.invoke_interface(owner, signature);
+                        co.invokeInterface(owner, signature);
                     } else {
-                        co.invoke_virtual(owner, signature);
+                        co.invokeVirtual(owner, signature);
                     }
-                    temp = co.make_local();
-                    co.store_local(temp);
+                    temp = co.makeLocal("temp", TYPE_Object);
+                    co.storeLocal(temp);
                     if (!isLast) {
-                        co.load_local(temp);
-                        co.ifnull(labelNull);
+                        co.loadLocal(temp);
+                        co.ifNull(labelNull);
                     }
                 }
-                Label labelNotNull = co.make_label();
+                Label labelNotNull = co.newLabel();
                 co.goTo(labelNotNull);
                 co.mark(labelNull);
-                co.aconst_null();
-                co.store_local(temp);
+                co.aconstNull();
+                co.storeLocal(temp);
                 co.mark(labelNotNull);
-                co.load_local(temp);
+                co.loadLocal(temp);
             }
         }
     }
@@ -173,55 +170,55 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
     }
 
     private void generateParameterMapping(ParameterMapping mapping, Type boxedType, Type unboxedType,
-                                          Signature signatureUnbox, Signature signatureSet, int sqlType) {
+                                          Method signatureUnbox, Method signatureSet, int sqlType) {
         int argIndex = mapping.getIndex();
         int sqlIndex = mapping.getSqlIndexes()[0];
-        Method[] getters = mapping.getGetters();
+        java.lang.reflect.Method[] getters = mapping.getGetters();
         Class<?> objectType = mapping.getType();
 
         if (mapping.usesArray()) {
-            Local localIndex = co.make_local(TYPE_int);
+            Local localIndex = co.makeLocal("index", TYPE_int);
             co.push(0);
-            co.store_local(localIndex);
-            Label labelLoopTest = co.make_label();
+            co.storeLocal(localIndex);
+            Label labelLoopTest = co.newLabel();
             co.goTo(labelLoopTest);
-            Label labelLoopStart = co.make_label();
+            Label labelLoopStart = co.newLabel();
             co.mark(labelLoopStart);
 
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
-            co.load_local(parameterIndexOffset);
-            co.math(CodeEmitter.ADD, TYPE_int);
-            co.load_arg(argIndex);
-            co.load_local(localIndex);
+            co.loadLocal(parameterIndexOffset);
+            co.math(MethodGenerator.ADD, TYPE_int);
+            co.loadArg(argIndex);
+            co.loadLocal(localIndex);
             if (objectType.isPrimitive()) {
                 if (getters != null) {
-                    co.array_load(Type.getType(getters[0].getDeclaringClass()));
+                    co.arrayLoad(Type.getType(getters[0].getDeclaringClass()));
                     loadValue(-1, getters, mapping.usesCollection(), false);
                 } else {
-                    co.array_load(unboxedType);
+                    co.arrayLoad(unboxedType);
                 }
             } else {
                 // should we check null values?
                 if (getters != null) {
-                    co.array_load(Type.getType(getters[0].getDeclaringClass()));
+                    co.arrayLoad(Type.getType(getters[0].getDeclaringClass()));
                     loadValue(-1, getters, mapping.usesCollection(), false);
                 } else {
-                    co.array_load(boxedType);
+                    co.arrayLoad(boxedType);
                 }
-                co.invoke_virtual(boxedType, signatureUnbox);
+                co.invokeVirtual(boxedType, signatureUnbox);
             }
 
-            co.invoke_interface(preparedStatement.getType(), signatureSet);
+            co.invokeInterface(preparedStatement.getType(), signatureSet);
 
             co.iinc(parameterIndexOffset, 1);
 
             co.iinc(localIndex, 1);
             co.mark(labelLoopTest);
-            co.load_local(localIndex);
-            co.load_arg(argIndex);
-            co.arraylength();
-            co.if_icmp(CodeEmitter.LT, labelLoopStart);
+            co.loadLocal(localIndex);
+            co.loadArg(argIndex);
+            co.arrayLength();
+            co.ifICmp(MethodGenerator.LT, labelLoopStart);
 
             co.iinc(parameterIndexOffset, -1);
 
@@ -229,42 +226,42 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
 
             if (!objectType.isPrimitive()) {
                 // it's an Integer
-                Label lIsNull = co.make_label();
-                Label lEnd = co.make_label();
+                Label lIsNull = co.newLabel();
+                Label lEnd = co.newLabel();
                 // if (value != null) ps.setInt(index, value.intValue);
                 loadValue(argIndex, getters, mapping.usesCollection(), true);
-                co.ifnull(lIsNull);
-                co.load_local(preparedStatement);
+                co.ifNull(lIsNull);
+                co.loadLocal(preparedStatement);
                 co.push(sqlIndex);
                 if (parameterIndexOffset != null) {
-                    co.load_local(parameterIndexOffset);
-                    co.math(CodeEmitter.ADD, TYPE_int);
+                    co.loadLocal(parameterIndexOffset);
+                    co.math(MethodGenerator.ADD, TYPE_int);
                 }
                 loadValue(argIndex, getters, mapping.usesCollection(), false);
-                co.invoke_virtual(boxedType, signatureUnbox);
-                co.invoke_interface(preparedStatement.getType(), signatureSet);
+                co.invokeVirtual(boxedType, signatureUnbox);
+                co.invokeInterface(preparedStatement.getType(), signatureSet);
                 co.goTo(lEnd);
                 // else ps.setNull(index, java.sql.Type.NUMERIC);
                 co.mark(lIsNull);
-                co.load_local(preparedStatement);
+                co.loadLocal(preparedStatement);
                 co.push(sqlIndex);
                 // co.push(java.sql.Types.NUMERIC);
                 co.push(sqlType);
-                co.invoke_interface(preparedStatement.getType(), SIG_setNull);
+                co.invokeInterface(preparedStatement.getType(), SIG_setNull);
 
                 co.mark(lEnd);
 
             } else {
                 // it's an int
                 // setInt(index, value);
-                co.load_local(preparedStatement);
+                co.loadLocal(preparedStatement);
                 co.push(sqlIndex);
                 if (parameterIndexOffset != null) {
-                    co.load_local(parameterIndexOffset);
-                    co.math(CodeEmitter.ADD, TYPE_int);
+                    co.loadLocal(parameterIndexOffset);
+                    co.math(MethodGenerator.ADD, TYPE_int);
                 }
                 loadValue(argIndex, getters, mapping.usesCollection(), false);
-                co.invoke_interface(preparedStatement.getType(), signatureSet);
+                co.invokeInterface(preparedStatement.getType(), signatureSet);
             }
         }
     }
@@ -274,133 +271,133 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
     public final void visit(Mapper mapper, AbstractCharacterMapping.StringMapping mapping) {
         int argIndex = mapping.getIndex();
         int sqlIndex = mapping.getSqlIndexes()[0];
-        Method[] getters = mapping.getGetters();
+        java.lang.reflect.Method[] getters = mapping.getGetters();
 
         if (mapping.usesArray()) {
-            Local localIndex = co.make_local(TYPE_int);
+            Local localIndex = co.makeLocal("index", TYPE_int);
             co.push(0);
-            co.store_local(localIndex);
-            Label labelLoopTest = co.make_label();
+            co.storeLocal(localIndex);
+            Label labelLoopTest = co.newLabel();
             co.goTo(labelLoopTest);
-            Label labelLoopStart = co.make_label();
+            Label labelLoopStart = co.newLabel();
             co.mark(labelLoopStart);
 
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
-            co.load_local(parameterIndexOffset);
-            co.math(CodeEmitter.ADD, TYPE_int);
-            co.load_arg(argIndex);
-            co.load_local(localIndex);
-            co.array_load(TYPE_String);
+            co.loadLocal(parameterIndexOffset);
+            co.math(MethodGenerator.ADD, TYPE_int);
+            co.loadArg(argIndex);
+            co.loadLocal(localIndex);
+            co.arrayLoad(TYPE_String);
 
-            co.invoke_interface(preparedStatement.getType(), SIG_setString);
+            co.invokeInterface(preparedStatement.getType(), SIG_setString);
 
             co.iinc(parameterIndexOffset, 1);
 
             co.iinc(localIndex, 1);
             co.mark(labelLoopTest);
-            co.load_local(localIndex);
-            co.load_arg(argIndex);
-            co.arraylength();
-            co.if_icmp(CodeEmitter.LT, labelLoopStart);
+            co.loadLocal(localIndex);
+            co.loadArg(argIndex);
+            co.arrayLength();
+            co.ifICmp(MethodGenerator.LT, labelLoopStart);
 
             co.iinc(parameterIndexOffset, -1);
 
         } else {
             // setString(index, value);
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
             if (parameterIndexOffset != null) {
-                co.load_local(parameterIndexOffset);
-                co.math(CodeEmitter.ADD, TYPE_int);
+                co.loadLocal(parameterIndexOffset);
+                co.math(MethodGenerator.ADD, TYPE_int);
             }
             loadValue(argIndex, getters, mapping.usesCollection(), true);
-            co.invoke_interface(preparedStatement.getType(), SIG_setString);
+            co.invokeInterface(preparedStatement.getType(), SIG_setString);
         }
     }
 
     public final void visit(Mapper mapper, AbstractCharacterMapping.CharacterMapping mapping) {
         int argIndex = mapping.getIndex();
         int sqlIndex = mapping.getSqlIndexes()[0];
-        Method[] getters = mapping.getGetters();
+        java.lang.reflect.Method[] getters = mapping.getGetters();
         Class<?> objectType = mapping.getType();
 
         if (mapping.usesArray()) {
-            Local localIndex = co.make_local(TYPE_int);
+            Local localIndex = co.makeLocal("index", TYPE_int);
             co.push(0);
-            co.store_local(localIndex);
-            Label labelLoopTest = co.make_label();
+            co.storeLocal(localIndex);
+            Label labelLoopTest = co.newLabel();
             co.goTo(labelLoopTest);
-            Label labelLoopStart = co.make_label();
+            Label labelLoopStart = co.newLabel();
             co.mark(labelLoopStart);
 
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
-            co.load_local(parameterIndexOffset);
-            co.math(CodeEmitter.ADD, TYPE_int);
-            co.load_arg(argIndex);
-            co.load_local(localIndex);
+            co.loadLocal(parameterIndexOffset);
+            co.math(MethodGenerator.ADD, TYPE_int);
+            co.loadArg(argIndex);
+            co.loadLocal(localIndex);
 
             if (objectType.isPrimitive()) {
                 // it's a char
                 // Character.toString(char)
-                co.array_load(TYPE_char);
-                co.invoke_static(TYPE_Character, new Signature("toString", "(C)Ljava/lang/String;"));
+                co.arrayLoad(TYPE_char);
+                co.invokeStatic(TYPE_Character, new Method("toString", "(C)Ljava/lang/String;"));
             } else {
                 // it's a Character
-                co.array_load(TYPE_Character);
+                co.arrayLoad(TYPE_Character);
                 co.dup();
-                Label labelEnd = co.make_label();
-                Label labelNull = co.make_label();
-                co.ifnull(labelNull);
-                co.invoke_virtual(TYPE_Character, new Signature("toString", "()Ljava/lang/String;"));
+                Label labelEnd = co.newLabel();
+                Label labelNull = co.newLabel();
+                co.ifNull(labelNull);
+                co.invokeVirtual(TYPE_Character, new Method("toString", "()Ljava/lang/String;"));
                 co.goTo(labelEnd);
                 co.mark(labelNull);
                 co.pop();
-                co.aconst_null();
+                co.aconstNull();
                 co.mark(labelEnd);
             }
-            co.invoke_interface(preparedStatement.getType(), SIG_setString);
+            co.invokeInterface(preparedStatement.getType(), SIG_setString);
 
             co.iinc(parameterIndexOffset, 1);
 
             co.iinc(localIndex, 1);
             co.mark(labelLoopTest);
-            co.load_local(localIndex);
-            co.load_arg(argIndex);
-            co.arraylength();
-            co.if_icmp(CodeEmitter.LT, labelLoopStart);
+            co.loadLocal(localIndex);
+            co.loadArg(argIndex);
+            co.arrayLength();
+            co.ifICmp(MethodGenerator.LT, labelLoopStart);
 
             co.iinc(parameterIndexOffset, -1);
 
         } else {
             // setString(index, value);
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
             if (parameterIndexOffset != null) {
-                co.load_local(parameterIndexOffset);
-                co.math(CodeEmitter.ADD, TYPE_int);
+                co.loadLocal(parameterIndexOffset);
+                co.math(MethodGenerator.ADD, TYPE_int);
             }
             if (objectType.isPrimitive()) {
                 // it's a char
                 // Character.toString(char)
                 loadValue(argIndex, getters, mapping.usesCollection(), false);
-                co.invoke_static(TYPE_Character, new Signature("toString", "(C)Ljava/lang/String;"));
+                co.invokeStatic(TYPE_Character, new Method("toString", "(C)Ljava/lang/String;"));
             } else {
                 // it's a Character
                 loadValue(argIndex, getters, mapping.usesCollection(), true);
                 co.dup();
-                Label labelEnd = co.make_label();
-                Label labelNull = co.make_label();
-                co.ifnull(labelNull);
-                co.invoke_virtual(TYPE_Character, new Signature("toString", "()Ljava/lang/String;"));
+                Label labelEnd = co.newLabel();
+                Label labelNull = co.newLabel();
+                co.ifNull(labelNull);
+                co.invokeVirtual(TYPE_Character, new Method("toString", "()Ljava/lang/String;"));
                 co.goTo(labelEnd);
                 co.mark(labelNull);
                 co.pop();
-                co.aconst_null();
+                co.aconstNull();
                 co.mark(labelEnd);
             }
-            co.invoke_interface(preparedStatement.getType(), SIG_setString);
+            co.invokeInterface(preparedStatement.getType(), SIG_setString);
         }
     }
 
@@ -418,78 +415,78 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
         generateParameterMapping(mapping, TYPE_sqlTimestamp, SIG_setTimestamp, java.sql.Types.TIMESTAMP);
     }
 
-    public final void generateParameterMapping(AbstractDateTimeMapping mapping, Type sqlType, Signature sqlTypeSet,
+    public final void generateParameterMapping(AbstractDateTimeMapping mapping, Type sqlType, Method sqlTypeSet,
                                                int sqlTypeCode) {
         int argIndex = mapping.getIndex();
         int sqlIndex = mapping.getSqlIndexes()[0];
-        Method[] getters = mapping.getGetters();
+        java.lang.reflect.Method[] getters = mapping.getGetters();
 
         if (mapping.usesArray()) {
-            Local localIndex = co.make_local(TYPE_int);
+            Local localIndex = co.makeLocal("index", TYPE_int);
             co.push(0);
-            co.store_local(localIndex);
-            Label labelLoopTest = co.make_label();
+            co.storeLocal(localIndex);
+            Label labelLoopTest = co.newLabel();
             co.goTo(labelLoopTest);
-            Label labelLoopStart = co.make_label();
+            Label labelLoopStart = co.newLabel();
             co.mark(labelLoopStart);
 
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
-            co.load_local(parameterIndexOffset);
-            co.math(CodeEmitter.ADD, TYPE_int);
+            co.loadLocal(parameterIndexOffset);
+            co.math(MethodGenerator.ADD, TYPE_int);
 
-            co.new_instance(sqlType);
+            co.newInstance(sqlType);
             co.dup();
 
-            co.load_arg(argIndex);
-            co.load_local(localIndex);
-            co.aaload();
+            co.loadArg(argIndex);
+            co.loadLocal(localIndex);
+            co.arrayLoad(uk.co.brunella.qof.codegen.Constants.TYPE_Object);
 
-            co.invoke_virtual(TYPE_Date, SIG_getTimeLong);
-            co.invoke_constructor(sqlType, new Signature("<init>", "(J)V"));
-            co.invoke_interface(preparedStatement.getType(), sqlTypeSet);
+            co.invokeVirtual(TYPE_Date, SIG_getTimeLong);
+            co.invokeConstructor(sqlType, new Method("<init>", "(J)V"));
+            co.invokeInterface(preparedStatement.getType(), sqlTypeSet);
 
             co.iinc(parameterIndexOffset, 1);
 
             co.iinc(localIndex, 1);
             co.mark(labelLoopTest);
-            co.load_local(localIndex);
-            co.load_arg(argIndex);
-            co.arraylength();
-            co.if_icmp(CodeEmitter.LT, labelLoopStart);
+            co.loadLocal(localIndex);
+            co.loadArg(argIndex);
+            co.arrayLength();
+            co.ifICmp(MethodGenerator.LT, labelLoopStart);
 
             co.iinc(parameterIndexOffset, -1);
 
         } else {
 
-            Label lIsNull = co.make_label();
-            Label lEnd = co.make_label();
+            Label lIsNull = co.newLabel();
+            Label lEnd = co.newLabel();
             // if (value != null) setDate(index, new java.sql.Date(value.getTime()));
             loadValue(argIndex, getters, mapping.usesCollection(), true);
-            co.ifnull(lIsNull);
-            co.load_local(preparedStatement);
+            co.ifNull(lIsNull);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
             if (parameterIndexOffset != null) {
-                co.load_local(parameterIndexOffset);
-                co.math(CodeEmitter.ADD, TYPE_int);
+                co.loadLocal(parameterIndexOffset);
+                co.math(MethodGenerator.ADD, TYPE_int);
             }
-            co.new_instance(sqlType);
+            co.newInstance(sqlType);
             co.dup();
             loadValue(argIndex, getters, mapping.usesCollection(), false);
-            co.invoke_virtual(TYPE_Date, SIG_getTimeLong);
-            co.invoke_constructor(sqlType, new Signature("<init>", "(J)V"));
-            co.invoke_interface(preparedStatement.getType(), sqlTypeSet);
+            co.invokeVirtual(TYPE_Date, SIG_getTimeLong);
+            co.invokeConstructor(sqlType, new Method("<init>", "(J)V"));
+            co.invokeInterface(preparedStatement.getType(), sqlTypeSet);
             co.goTo(lEnd);
             // else ps.setNull(index, java.sql.Type.DATE);
             co.mark(lIsNull);
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(sqlIndex);
             if (parameterIndexOffset != null) {
-                co.load_local(parameterIndexOffset);
-                co.math(CodeEmitter.ADD, TYPE_int);
+                co.loadLocal(parameterIndexOffset);
+                co.math(MethodGenerator.ADD, TYPE_int);
             }
             co.push(sqlTypeCode);
-            co.invoke_interface(preparedStatement.getType(), SIG_setNull);
+            co.invokeInterface(preparedStatement.getType(), SIG_setNull);
 
             co.mark(lEnd);
         }
@@ -498,50 +495,50 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
     public final void visit(Mapper mapper, AdapterMapping mapping) {
         int argIndex = mapping.getIndex();
         int[] sqlIndexes = mapping.getSqlIndexes();
-        Method[] getters = mapping.getGetters();
+        java.lang.reflect.Method[] getters = mapping.getGetters();
 
         if (mapping.usesArray()) {
             if (mapping.getAdapter().getNumberOfColumns() != 1) {
                 throw new RuntimeException("Only adapters for one column can be used for in-clauses");
             }
 
-            Local localIndex = co.make_local(TYPE_int);
+            Local localIndex = co.makeLocal("index", TYPE_int);
             co.push(0);
-            co.store_local(localIndex);
-            Label labelLoopTest = co.make_label();
+            co.storeLocal(localIndex);
+            Label labelLoopTest = co.newLabel();
             co.goTo(labelLoopTest);
-            Label labelLoopStart = co.make_label();
+            Label labelLoopStart = co.newLabel();
             co.mark(labelLoopStart);
 
             if (mapping.getAdapter() instanceof GeneratorMappingAdapter) {
                 // load the argument on top of the stack
-                co.load_arg(argIndex);
-                co.load_local(localIndex);
-                co.aaload();
+                co.loadArg(argIndex);
+                co.loadLocal(localIndex);
+                co.arrayLoad(uk.co.brunella.qof.codegen.Constants.TYPE_Object);
                 ((GeneratorMappingAdapter) mapping.getAdapter()).generateToPreparedStatement(
                         mapping, co, preparedStatement, sqlIndexes, parameterIndexOffset);
             } else if (mapping.getAdapter() instanceof DynamicMappingAdapter) {
-                co.getfield(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
+                co.getField(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
                 // set(PreparedStatement ps, Object value, int[] indexes)
-                co.load_local(preparedStatement);
-                co.load_arg(argIndex);
-                co.load_local(localIndex);
-                co.aaload();
+                co.loadLocal(preparedStatement);
+                co.loadArg(argIndex);
+                co.loadLocal(localIndex);
+                co.arrayLoad(uk.co.brunella.qof.codegen.Constants.TYPE_Object);
                 // new int[] {...}
                 co.push(sqlIndexes.length);
-                co.newarray(TYPE_int);
+                co.newArray(TYPE_int);
                 for (int i = 0; i < sqlIndexes.length; i++) {
                     co.dup();
                     co.push(i);
                     co.push(sqlIndexes[i]);
                     if (parameterIndexOffset != null) {
-                        co.load_local(parameterIndexOffset);
-                        co.math(CodeEmitter.ADD, TYPE_int);
+                        co.loadLocal(parameterIndexOffset);
+                        co.math(MethodGenerator.ADD, TYPE_int);
                     }
-                    co.array_store(TYPE_int);
+                    co.arrayStore(TYPE_int);
                 }
-                co.invoke_interface(Type.getType(DynamicMappingAdapter.class),
-                        new Signature("set", "(Ljava/sql/PreparedStatement;Ljava/lang/Object;[I)V"));
+                co.invokeInterface(Type.getType(DynamicMappingAdapter.class),
+                        new Method("set", "(Ljava/sql/PreparedStatement;Ljava/lang/Object;[I)V"));
             } else {
                 throw new RuntimeException("Unsupported adapter type " + mapping.getAdapter());
             }
@@ -550,10 +547,10 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
 
             co.iinc(localIndex, 1);
             co.mark(labelLoopTest);
-            co.load_local(localIndex);
-            co.load_arg(argIndex);
-            co.arraylength();
-            co.if_icmp(CodeEmitter.LT, labelLoopStart);
+            co.loadLocal(localIndex);
+            co.loadArg(argIndex);
+            co.arrayLength();
+            co.ifICmp(MethodGenerator.LT, labelLoopStart);
 
             co.iinc(parameterIndexOffset, -1);
 
@@ -564,25 +561,25 @@ public class ParameterMappingGenerator implements MappingVisitor, NumberMappingV
                         mapping, co, preparedStatement, sqlIndexes, parameterIndexOffset);
 
             } else if (mapping.getAdapter() instanceof DynamicMappingAdapter) {
-                co.getfield(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
+                co.getField(QueryObjectGenerator.getAdapterFieldName(mapping.getAdapter().getClass()));
                 // set(PreparedStatement ps, Object value, int[] indexes)
-                co.load_local(preparedStatement);
+                co.loadLocal(preparedStatement);
                 loadValue(argIndex, getters, mapping.usesCollection(), true);
                 // new int[] {...}
                 co.push(sqlIndexes.length);
-                co.newarray(TYPE_int);
+                co.newArray(TYPE_int);
                 for (int i = 0; i < sqlIndexes.length; i++) {
                     co.dup();
                     co.push(i);
                     co.push(sqlIndexes[i]);
                     if (parameterIndexOffset != null) {
-                        co.load_local(parameterIndexOffset);
-                        co.math(CodeEmitter.ADD, TYPE_int);
+                        co.loadLocal(parameterIndexOffset);
+                        co.math(MethodGenerator.ADD, TYPE_int);
                     }
-                    co.array_store(TYPE_int);
+                    co.arrayStore(TYPE_int);
                 }
-                co.invoke_interface(Type.getType(DynamicMappingAdapter.class),
-                        new Signature("set", "(Ljava/sql/PreparedStatement;Ljava/lang/Object;[I)V"));
+                co.invokeInterface(Type.getType(DynamicMappingAdapter.class),
+                        new Method("set", "(Ljava/sql/PreparedStatement;Ljava/lang/Object;[I)V"));
             } else {
                 throw new RuntimeException("Unsupported adapter type " + mapping.getAdapter());
             }

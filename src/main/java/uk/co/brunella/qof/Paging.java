@@ -3,12 +3,13 @@ package uk.co.brunella.qof;
 import uk.co.brunella.qof.dialect.SQLDialect;
 
 /**
- * Marker interface for the code generator to implement paging.
+ * Adds paging support to the query methods of a query object.
  *
- * <p>Paging is database specific and therefore the SQL dialect needs
- * to be defined before the query object is created.</p>
- * The SQL select statement that is used will normally have an
- * <code>order by</code> clause.
+ * <p>If a query definition extends {@code Paging}, the code generator implements
+ * paging for its query methods. Paging is database specific, so an SQL dialect
+ * must be set before the query object is created. The SQL select statement should
+ * normally have an {@code order by} clause so that the order of the rows is
+ * well defined.</p>
  *
  * <pre>
  * public interface PagedQueries extends BaseQuery, <b>Paging</b> {
@@ -29,7 +30,7 @@ import uk.co.brunella.qof.dialect.SQLDialect;
  * <b>queries.setMaxResults(20);</b>
  * // run the query
  * List&lt;Person&gt; personList = queries.listPersons();
- * // personList will contain the records 11 to 31 from the result set
+ * // personList contains rows 11 to 30 of the result set
  * </pre>
  *
  * @see QueryObjectFactory#setSQLDialect(SQLDialect)
@@ -38,21 +39,24 @@ import uk.co.brunella.qof.dialect.SQLDialect;
 public interface Paging {
 
     /**
-     * Defines the first row of the result set to be returned.
-     * Setting the maximum of rows and first result to zero disables
-     * paging. This is reset to 0 after each call to a query method.
+     * Sets the zero-based index of the first row to return.
      *
-     * @param firstResult the zero based index of the first result row
+     * <p>Paging is disabled if both the first result and the maximum number of
+     * rows are 0. The value is reset to 0 after each call to a query method.
+     *
+     * @param firstResult the zero-based index of the first result row
      * @return this
      */
     Paging setFirstResult(int firstResult);
 
     /**
-     * Defines the maximum number of rows that should be returned.
-     * Setting the maximum of rows and first result to zero disables
-     * paging. This is reset to 0 after each call to a query method.
+     * Sets the maximum number of rows to return.
      *
-     * @param maxResults maximum number of rows
+     * <p>Paging is disabled if both the first result and the maximum number of
+     * rows are 0. If only the first result is set, all rows from the first result
+     * onwards are returned. The value is reset to 0 after each call to a query method.
+     *
+     * @param maxResults maximum number of rows, or 0 for no limit
      * @return this
      */
     Paging setMaxResults(int maxResults);

@@ -18,20 +18,16 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.Block;
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.Method;
 import uk.co.brunella.qof.BaseQuery;
 import uk.co.brunella.qof.mapping.Mapper;
 
 import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 
 /**
- * Internal - Contains utility functions for code emitters.
+ * Internal - utility methods that emit common bytecode sequences.
  */
 public class EmitUtils {
 
@@ -39,108 +35,110 @@ public class EmitUtils {
     }
 
     /**
-     * Emits code to call the static <code>valueOf</code> method of the
-     * boxed types of primitives.
+     * Emits code that boxes the primitive value on top of the stack by calling the static
+     * {@code valueOf} method of the corresponding wrapper type.
      *
-     * @param co            the code emitter
+     * @param co            the method generator
      * @param primitiveType primitive type
      */
-    public static void boxUsingValueOf(CodeEmitter co, Type primitiveType) {
+    public static void boxUsingValueOf(MethodGenerator co, Type primitiveType) {
         if (primitiveType.equals(Constants.TYPE_byte)) {
-            co.invoke_static(Constants.TYPE_Byte, Constants.SIG_Byte_valueOf);
+            co.invokeStatic(Constants.TYPE_Byte, Constants.SIG_Byte_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_short)) {
-            co.invoke_static(Constants.TYPE_Short, Constants.SIG_Short_valueOf);
+            co.invokeStatic(Constants.TYPE_Short, Constants.SIG_Short_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_int)) {
-            co.invoke_static(Constants.TYPE_Integer, Constants.SIG_Integer_valueOf);
+            co.invokeStatic(Constants.TYPE_Integer, Constants.SIG_Integer_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_long)) {
-            co.invoke_static(Constants.TYPE_Long, Constants.SIG_Long_valueOf);
+            co.invokeStatic(Constants.TYPE_Long, Constants.SIG_Long_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_float)) {
-            co.invoke_static(Constants.TYPE_Float, Constants.SIG_Float_valueOf);
+            co.invokeStatic(Constants.TYPE_Float, Constants.SIG_Float_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_double)) {
-            co.invoke_static(Constants.TYPE_Double, Constants.SIG_Double_valueOf);
+            co.invokeStatic(Constants.TYPE_Double, Constants.SIG_Double_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_char)) {
-            co.invoke_static(Constants.TYPE_Character, Constants.SIG_Character_valueOf);
+            co.invokeStatic(Constants.TYPE_Character, Constants.SIG_Character_valueOf);
         } else if (primitiveType.equals(Constants.TYPE_boolean)) {
-            co.invoke_static(Constants.TYPE_Boolean, Constants.SIG_Boolean_valueOf);
+            co.invokeStatic(Constants.TYPE_Boolean, Constants.SIG_Boolean_valueOf);
         }
     }
 
     /**
-     * Emits code to call the <code>xyzValue</code> method of the boxed
-     * types of numbers
+     * Emits code that unboxes the wrapper object on top of the stack by calling its
+     * {@code xxxValue()} method, for example {@code intValue()}.
      *
-     * @param co        the code emitter
+     * @param co        the method generator
      * @param boxedType the boxed type
      */
-    public static void unboxUsingXValue(CodeEmitter co, Type boxedType) {
+    public static void unboxUsingXValue(MethodGenerator co, Type boxedType) {
         if (boxedType.equals(Constants.TYPE_Byte)) {
-            co.invoke_virtual(Constants.TYPE_Byte, Constants.SIG_Byte_byteValue);
+            co.invokeVirtual(Constants.TYPE_Byte, Constants.SIG_Byte_byteValue);
         } else if (boxedType.equals(Constants.TYPE_Short)) {
-            co.invoke_virtual(Constants.TYPE_Short, Constants.SIG_Short_shortValue);
+            co.invokeVirtual(Constants.TYPE_Short, Constants.SIG_Short_shortValue);
         } else if (boxedType.equals(Constants.TYPE_Integer)) {
-            co.invoke_virtual(Constants.TYPE_Integer, Constants.SIG_Integer_intValue);
+            co.invokeVirtual(Constants.TYPE_Integer, Constants.SIG_Integer_intValue);
         } else if (boxedType.equals(Constants.TYPE_Long)) {
-            co.invoke_virtual(Constants.TYPE_Long, Constants.SIG_Long_longValue);
+            co.invokeVirtual(Constants.TYPE_Long, Constants.SIG_Long_longValue);
         } else if (boxedType.equals(Constants.TYPE_Float)) {
-            co.invoke_virtual(Constants.TYPE_Float, Constants.SIG_Float_floatValue);
+            co.invokeVirtual(Constants.TYPE_Float, Constants.SIG_Float_floatValue);
         } else if (boxedType.equals(Constants.TYPE_Double)) {
-            co.invoke_virtual(Constants.TYPE_Double, Constants.SIG_Double_doubleValue);
+            co.invokeVirtual(Constants.TYPE_Double, Constants.SIG_Double_doubleValue);
         } else if (boxedType.equals(Constants.TYPE_Character)) {
-            co.invoke_virtual(Constants.TYPE_Character, Constants.SIG_Character_charValue);
+            co.invokeVirtual(Constants.TYPE_Character, Constants.SIG_Character_charValue);
         } else if (boxedType.equals(Constants.TYPE_Boolean)) {
-            co.invoke_virtual(Constants.TYPE_Boolean, Constants.SIG_Boolean_booleanValue);
+            co.invokeVirtual(Constants.TYPE_Boolean, Constants.SIG_Boolean_booleanValue);
         }
     }
 
 
     /**
-     * Emits code to call <code>close()</code> on the local variable.
+     * Emits code that calls {@code close()} on the object held by the local variable.
      *
-     * @param co    the code emitter
+     * @param co    the method generator
      * @param local the local
      */
-    public static void emitClose(CodeEmitter co, Local local) {
-        co.load_local(local);
-        co.invoke_interface(local.getType(), Constants.SIG_close);
+    public static void emitClose(MethodGenerator co, Local local) {
+        co.loadLocal(local);
+        co.invokeInterface(local.getType(), Constants.SIG_close);
     }
 
     /**
-     * Emits code to call <code>getConnection()</code> and stores returned connection
-     * in the local connection variable.
+     * Emits code that calls {@code getConnection()} and stores the returned connection in the
+     * local connection variable. If the query object class defines a
+     * {@code postGetConnection(Connection)} method, the code also calls it with the connection.
      *
-     * @param co              the code emitter
+     * @param co              the method generator
      * @param generator       the query object generator
      * @param localConnection the local to store the connection
      * @see BaseQuery#getConnection()
      */
-    public static void emitGetConnection(CodeEmitter co, QueryObjectGenerator generator, Local localConnection) {
-        co.load_this();
-        co.invoke_virtual(Type.getType(generator.getClassNameType()), Constants.SIG_getConnection);
-        co.store_local(localConnection);
+    public static void emitGetConnection(MethodGenerator co, QueryObjectGenerator generator, Local localConnection) {
+        co.loadThis();
+        co.invokeVirtual(Type.getType(generator.getClassNameType()), Constants.SIG_getConnection);
+        co.storeLocal(localConnection);
         if (generator.getPostGetConnectionMethod() != null) {
             // emit a call to postGetConnection(connection)
-            co.load_this();
-            co.load_local(localConnection);
-            co.invoke_virtual(Type.getType(generator.getPostGetConnectionMethod().getDeclaringClass()), Constants.SIG_postGetConnection);
+            co.loadThis();
+            co.loadLocal(localConnection);
+            co.invokeVirtual(Type.getType(generator.getPostGetConnectionMethod().getDeclaringClass()), Constants.SIG_postGetConnection);
         }
     }
 
     /**
-     * Emits code to call <code>ungetConnection(Connection)</code> on the local connection variable.
+     * Emits code that calls {@code ungetConnection(Connection)} with the connection held by the
+     * local connection variable.
      *
-     * @param co              the code emitter
+     * @param co              the method generator
      * @param generator       the query object generator
      * @param localConnection the local that holds the connection
      * @see BaseQuery#ungetConnection(java.sql.Connection)
      */
-    public static void emitUngetConnection(CodeEmitter co, QueryObjectGenerator generator, Local localConnection) {
-        co.load_this();
-        co.load_local(localConnection);
-        co.invoke_virtual(Type.getType(generator.getClassNameType()), Constants.SIG_ungetConnection);
+    public static void emitUngetConnection(MethodGenerator co, QueryObjectGenerator generator, Local localConnection) {
+        co.loadThis();
+        co.loadLocal(localConnection);
+        co.invokeVirtual(Type.getType(generator.getClassNameType()), Constants.SIG_ungetConnection);
     }
 
-    public static void emitCatchException(CodeEmitter co, Block tryBlock, Type exception) {
-        Label label = co.make_label();
+    public static void emitCatchException(MethodGenerator co, Block tryBlock, Type exception) {
+        Label label = co.newLabel();
         co.mark(label);
         if (exception == null) {
             co.visitTryCatchBlock(tryBlock.getStart(), tryBlock.getEnd(), label, null);
@@ -149,7 +147,7 @@ public class EmitUtils {
         }
     }
 
-    public static void createAndStoreNewResultObject(CodeEmitter co, Mapper mapper, Local localResultSet, Local localStoreResult) {
+    public static void createAndStoreNewResultObject(MethodGenerator co, Mapper mapper, Local localResultSet, Local localStoreResult) {
         // constructor mappings
         Local[] constructorParameters = new Local[mapper.getNumberOfConstructorParameters()];
         ResultMappingGenerator rmp = new ResultMappingGenerator(co, localResultSet, null, null, true, constructorParameters);
@@ -157,20 +155,20 @@ public class EmitUtils {
 
         if (mapper.getStaticFactoryMethod() == null) {
             // create a new instance of the result object
-            co.new_instance(localStoreResult.getType());
+            co.newInstance(localStoreResult.getType());
             co.dup();
 
             // push constructor parameters on stack (if any)
             for (Local constructorParameter : constructorParameters) {
-                co.load_local(constructorParameter);
+                co.loadLocal(constructorParameter);
             }
             if (mapper.getConstructor() == null && mapper.getStaticFactoryMethod() == null) {
                 // invoke default constructor
-                co.invoke_constructor(localStoreResult.getType());
+                co.invokeConstructor(localStoreResult.getType());
             } else {
                 // invoke constructor with parameters
-                Signature constructorSignature = createConstructorSignature(mapper.getConstructor());
-                co.invoke_constructor(localStoreResult.getType(), constructorSignature);
+                Method constructorSignature = createConstructorSignature(mapper.getConstructor());
+                co.invokeConstructor(localStoreResult.getType(), constructorSignature);
             }
 
         } else {
@@ -178,32 +176,33 @@ public class EmitUtils {
 
             // push parameters on stack (if any)
             for (Local constructorParameter : constructorParameters) {
-                co.load_local(constructorParameter);
+                co.loadLocal(constructorParameter);
             }
             // call static factory method to create result object
-            Signature staticFactoryMethodSignature = createMethodSignature(mapper.getStaticFactoryMethod());
-            co.invoke_static(Type.getType(mapper.getStaticFactoryMethod().getDeclaringClass()), staticFactoryMethodSignature);
+            Method staticFactoryMethodSignature = createMethodSignature(mapper.getStaticFactoryMethod());
+            Class<?> factoryClass = mapper.getStaticFactoryMethod().getDeclaringClass();
+            co.invokeStatic(Type.getType(factoryClass), staticFactoryMethodSignature, factoryClass.isInterface());
 
         }
-        co.store_local(localStoreResult);
+        co.storeLocal(localStoreResult);
     }
 
-    private static Signature createConstructorSignature(Constructor<?> constructor) {
+    private static Method createConstructorSignature(Constructor<?> constructor) {
         Class<?>[] constructorParameterTypes = constructor.getParameterTypes();
         Type[] parameterTypes = new Type[constructorParameterTypes.length];
         for (int i = 0; i < constructorParameterTypes.length; i++) {
             parameterTypes[i] = Type.getType(constructorParameterTypes[i]);
         }
-        return new Signature("<init>", Type.getType(void.class), parameterTypes);
+        return new Method("<init>", Type.getType(void.class), parameterTypes);
     }
 
-    private static Signature createMethodSignature(Method method) {
+    private static Method createMethodSignature(java.lang.reflect.Method method) {
         Class<?>[] constructorParameterTypes = method.getParameterTypes();
         Type[] parameterTypes = new Type[constructorParameterTypes.length];
         for (int i = 0; i < constructorParameterTypes.length; i++) {
             parameterTypes[i] = Type.getType(constructorParameterTypes[i]);
         }
-        return new Signature(method.getName(), Type.getType(method.getReturnType()), parameterTypes);
+        return new Method(method.getName(), Type.getType(method.getReturnType()), parameterTypes);
     }
 
 }

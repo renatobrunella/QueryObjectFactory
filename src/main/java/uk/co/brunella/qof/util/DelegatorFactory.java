@@ -18,30 +18,29 @@
  */
 package uk.co.brunella.qof.util;
 
-import net.sf.cglib.core.*;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Label;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.Method;
+import uk.co.brunella.qof.codegen.ClassGenerator;
+import uk.co.brunella.qof.codegen.GeneratedClassWriter;
+import uk.co.brunella.qof.codegen.MethodGenerator;
 
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 
 import static uk.co.brunella.qof.codegen.Constants.TYPE_boolean;
 
 /**
- * Factory class to create a delegator object for a given delegatee class.
+ * Factory that creates lazily initialized delegator objects for a delegatee class.
  *
- * <p>
- * The factory creates wrappers for each public non-final method of the
- * delegatee class. Once any of these methods is called the delegatee factory is
- * used to initialize the delegatee object. The delegatee class must have a
- * default constructor.
- * </p>
- * <p>
- * The delegatee factory must implement a static <code>initialize</code>
- * method with the first argument being the delegatee object and the other
- * arguments matching the types of the <code>constructorParameters</code>:
- * </p>
+ * <p>The generated delegator class extends the delegatee class and overrides each public non-final
+ * method. The first call to any of these methods initializes the object by calling the delegatee
+ * factory. The delegatee class must have a no-argument constructor that the generated subclass can access.</p>
+ *
+ * <p>The delegatee factory must declare a static {@code initialize} method whose first parameter is
+ * the delegatee object and whose other parameters are of the exact runtime classes of the
+ * {@code constructorParameters}:</p>
  *
  * <pre>
  * public class PersonDelegateeFactory {
@@ -51,58 +50,66 @@ import static uk.co.brunella.qof.codegen.Constants.TYPE_boolean;
  *   }
  * }
  *
- * // create a delegator for person and pass it the id of 1
- * Person person = DelegatorFactory&lt;Person&gt;(Person.class,
+ * // create a delegator for a person with the id 1
+ * Person person = DelegatorFactory.create(Person.class,
  *      PersonDelegateeFactory.class, 1);
- * // person is instanziated but not initialized
- * // a call to getName() or any other public method of person for the first time
+ * // person is instantiated but not initialized
+ * // the first call to getName() or any other public method of person
  * // calls PersonDelegateeFactory.initialize(person, 1)
  * String name = person.getName();
  * // person is initialized now
  * </pre>
  *
- * <p>
- * Initialization of delegator objects is thread-safe.
- * </p>
- * <p>
- * <code>DelegatorFactory</code> can be used to implement lazy initialization
- * of objects
- * </p>
- * <p>
- * The generated delegatee objects super class is the delegatee class.
- * </p>
+ * <p>Initialization of delegator objects is thread-safe: the delegatee factory is called once per
+ * object, and other threads calling a method of the object wait until initialization has finished.
+ * Calls that the delegatee factory itself makes on the object during initialization go straight to
+ * the delegatee class. If the delegatee factory throws an exception, the object stays uninitialized
+ * and the next method call tries again.</p>
+ *
+ * <p>A separate delegator class is generated for each combination of delegatee class, delegatee
+ * factory and constructor parameter types.</p>
  */
 public class DelegatorFactory {
 
     /**
-     * Returns an instance of a delegator object for a delegatee class.
+     * Creates a delegator object for a delegatee class.
+     *
+     * <p>The delegator class is generated on the first call for a combination of delegatee class,
+     * delegatee factory and constructor parameter types, and cached afterwards.</p>
      *
      * @param <T>                   type of the delegatee object
      * @param delegateeClass        class of the delegatee object
-     * @param delegateeFactory      factory to initialize the delegatee object
-     * @param constructorParameters parameters that are passed to the delegatee factory
-     * @return delegator object instance
+     * @param delegateeFactory      class with the static {@code initialize} method that initializes the delegatee object
+     * @param constructorParameters parameters passed to the delegatee factory; the values must not be {@code null}
+     * @return the delegator object
+     * @throws RuntimeException if the delegator class cannot be generated or instantiated
      */
     public static <T> T create(Class<T> delegateeClass, Class<?> delegateeFactory, Object... constructorParameters) {
-        @SuppressWarnings("unchecked") Class<T> delegatorClass = (Class<T>) ClassGenerationCache.getCachedClass(delegateeClass, delegateeFactory);
+        Class<?>[] constructorParameterTypes = new Class<?>[constructorParameters.length];
+        for (int i = 0; i < constructorParameters.length; i++) {
+            constructorParameterTypes[i] = constructorParameters[i].getClass();
+        }
+        // the generated class depends on the parameter types, so they are part of the cache key
+        Class<?>[] cacheKey = new Class<?>[constructorParameterTypes.length + 2];
+        cacheKey[0] = delegateeClass;
+        cacheKey[1] = delegateeFactory;
+        System.arraycopy(constructorParameterTypes, 0, cacheKey, 2, constructorParameterTypes.length);
+
+        @SuppressWarnings("unchecked") Class<T> delegatorClass = (Class<T>) ClassGenerationCache.getCachedClass(cacheKey);
         if (delegatorClass == null) {
             try {
                 // create new class
                 delegatorClass = createClass(delegateeClass, delegateeFactory, constructorParameters);
 
                 // put the newly created class
-                ClassGenerationCache.putCachedClass(delegatorClass, delegateeClass, delegateeFactory);
+                ClassGenerationCache.putCachedClass(delegatorClass, cacheKey);
             } catch (Throwable e) {
-                ClassGenerationCache.putCachedClass(null, delegateeClass, delegateeFactory);
+                ClassGenerationCache.putCachedClass(null, cacheKey);
                 throw new RuntimeException(e);
             }
         }
 
         // create instance
-        Class[] constructorParameterTypes = new Class[constructorParameters.length];
-        for (int i = 0; i < constructorParameters.length; i++) {
-            constructorParameterTypes[i] = constructorParameters[i].getClass();
-        }
         try {
             return delegatorClass.getConstructor(constructorParameterTypes).newInstance(constructorParameters);
         } catch (Throwable e) {
@@ -113,17 +120,26 @@ public class DelegatorFactory {
     private static <T> Class<T> createClass(Class<T> delegateeClass, Class<?> delegateeFactory,
                                             Object... constructorParameters) throws Exception {
 
-        DebuggingClassWriter cw = new DebuggingClassWriter(ClassWriter.COMPUTE_MAXS | ClassWriter.COMPUTE_FRAMES);
-        ClassEmitter ce = new ClassEmitter(cw);
+        // JDK classes live in the bootstrap class loader that can't see the factory - the delegator
+        // belongs to the factory then
+        Class<?> neighbor = delegateeClass.getClassLoader() != null ? delegateeClass : delegateeFactory;
+        ClassWriter cw = new GeneratedClassWriter(neighbor);
+        ClassGenerator ce = new ClassGenerator(cw);
 
-        String className = delegateeClass.getName() + "$" + delegateeFactory.getName() + "$Delegator";
+        StringBuilder classNameBuilder = new StringBuilder(delegateeClass.getName()).append('$')
+                .append(delegateeFactory.getName()).append("$Delegator");
+        // one class per combination of parameter types
+        for (Object constructorParameter : constructorParameters) {
+            classNameBuilder.append('$').append(constructorParameter.getClass().getName().replace('.', '_'));
+        }
+        String className = classNameBuilder.toString();
         if (className.startsWith("java")) {
             className = "$" + className;
         }
 
         Type[] delegateeInterfaces = getInterfaceTypes(delegateeClass);
 
-        ce.begin_class(Constants.V1_2, Constants.ACC_PUBLIC, className, Type.getType(delegateeClass), delegateeInterfaces,
+        ce.beginClass(ClassGenerator.CLASS_FILE_VERSION, Opcodes.ACC_PUBLIC, className, Type.getType(delegateeClass), delegateeInterfaces,
                 "<generated>");
 
         createConstructorAndFields(ce, constructorParameters);
@@ -131,55 +147,73 @@ public class DelegatorFactory {
         createInitializeMethod(ce, delegateeFactory, delegateeClass, constructorParameters);
         createMethods(ce, delegateeClass);
 
-        ce.end_class();
+        ce.endClass();
 
-        ClassLoader classLoader = delegateeClass.getClassLoader();
-        if (classLoader == null) {
-            classLoader = DelegatorFactory.class.getClassLoader();
-        }
-
-        return DefineClassHelper.defineClass(className, cw.toByteArray(), classLoader);
+        return DefineClassHelper.defineClass(className, cw.toByteArray(), neighbor);
     }
 
-    private static void createConstructorAndFields(ClassEmitter ce, Object[] constructorParameters) {
-        ce.declare_field(Constants.ACC_PRIVATE, "$$initialized", TYPE_boolean, false);
+    private static void createConstructorAndFields(ClassGenerator ce, Object[] constructorParameters) {
+        // $$initialized is only set after successful initialization, volatile so that other threads see
+        // the initialized state; $$initializing (guarded by the lock in $initialize) lets calls made by
+        // the delegatee factory itself through to the delegatee
+        ce.declareField(Opcodes.ACC_PRIVATE | Opcodes.ACC_VOLATILE, "$$initialized", TYPE_boolean, null);
+        ce.declareField(Opcodes.ACC_PRIVATE, "$$initializing", TYPE_boolean, null);
         for (int i = 0; i < constructorParameters.length; i++) {
-            ce.declare_field(Constants.ACC_PRIVATE, "$$" + i, Type.getType(constructorParameters[i].getClass()), null);
+            ce.declareField(Opcodes.ACC_PRIVATE, "$$" + i, Type.getType(constructorParameters[i].getClass()), null);
         }
 
-        Signature sigConstructor = new Signature("<init>", Type.VOID_TYPE, getTypes(constructorParameters));
-        CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, sigConstructor, null);
-        co.load_this();
-        co.invoke_constructor(ce.getSuperType(), new Signature("<init>", "()V"));
+        Method sigConstructor = new Method("<init>", Type.VOID_TYPE, getTypes(constructorParameters));
+        String[] parameterNames = new String[constructorParameters.length];
+        for (int i = 0; i < parameterNames.length; i++) {
+            parameterNames[i] = "parameter" + i;
+        }
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, sigConstructor, null, parameterNames);
+        co.loadThis();
+        co.invokeConstructor(ce.getSuperType(), new Method("<init>", "()V"));
         // store constructor parameters
         for (int i = 0; i < constructorParameters.length; i++) {
-            co.load_this();
-            co.load_arg(i);
-            co.putfield("$$" + i);
+            co.loadThis();
+            co.loadArg(i);
+            co.putField("$$" + i);
         }
-        co.return_value();
-        co.end_method();
+        co.returnValue();
+        co.endMethod();
     }
 
-    private static void createMethods(ClassEmitter ce, Class<?> delegateeClass) {
-        for (Method method : delegateeClass.getMethods()) {
+    private static void createMethods(ClassGenerator ce, Class<?> delegateeClass) {
+        for (java.lang.reflect.Method method : delegateeClass.getMethods()) {
             createMethod(ce, method);
         }
     }
 
-    private static void createInitializeMethod(ClassEmitter ce, Class<?> delegateeFactory, Class<?> delegateeClass,
+    private static void createInitializeMethod(ClassGenerator ce, Class<?> delegateeFactory, Class<?> delegateeClass,
                                                Object[] constructorParameters) {
-        CodeEmitter co = ce.begin_method(Constants.ACC_PRIVATE + Constants.ACC_SYNCHRONIZED, new Signature("$initialize",
+        // private synchronized void $initialize() {
+        //     if ($$initialized || $$initializing) return;
+        //     $$initializing = true;
+        //     try {
+        //         Factory.initialize(this, $$0, ...);
+        //     } catch (Throwable t) {
+        //         $$initializing = false;
+        //         throw t;
+        //     }
+        //     $$initialized = true;
+        //     $$initializing = false;
+        // }
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PRIVATE + Opcodes.ACC_SYNCHRONIZED, new Method("$initialize",
                 "()V"), null);
-        co.load_this();
-        co.getfield("$$initialized");
-        Label labelInitialized = co.make_label();
-        co.if_jump(CodeEmitter.NE, labelInitialized);
+        Label labelReturn = co.newLabel();
+        co.loadThis();
+        co.getField("$$initialized");
+        co.ifZCmp(MethodGenerator.NE, labelReturn);
+        co.loadThis();
+        co.getField("$$initializing");
+        co.ifZCmp(MethodGenerator.NE, labelReturn);
 
-        co.load_this();
+        co.loadThis();
         co.push(true);
-        co.putfield("$$initialized");
-        co.load_this();
+        co.putField("$$initializing");
+
         StringBuilder sb = new StringBuilder();
         sb.append("(L").append(Type.getType(delegateeClass).getInternalName()).append(';');
         for (int i = 0; i < constructorParameters.length; i++) {
@@ -187,40 +221,61 @@ public class DelegatorFactory {
         }
         sb.append(")V");
         String desc = sb.toString();
+
+        Label tryStart = co.mark();
+        co.loadThis();
         for (int i = 0; i < constructorParameters.length; i++) {
-            co.load_this();
-            co.getfield("$$" + i);
+            co.loadThis();
+            co.getField("$$" + i);
         }
-        co.invoke_static(Type.getType(delegateeFactory), new Signature("initialize", desc));
+        co.invokeStatic(Type.getType(delegateeFactory), new Method("initialize", desc), delegateeFactory.isInterface());
+        Label tryEnd = co.mark();
+        Label labelSuccess = co.newLabel();
+        co.goTo(labelSuccess);
 
-        co.mark(labelInitialized);
+        // exception handler - the exception is on the stack
+        co.catchException(tryStart, tryEnd, null);
+        co.loadThis();
+        co.push(false);
+        co.putField("$$initializing");
+        co.throwException();
 
-        co.return_value();
-        co.end_method();
+        co.mark(labelSuccess);
+        co.loadThis();
+        co.push(true);
+        co.putField("$$initialized");
+        co.loadThis();
+        co.push(false);
+        co.putField("$$initializing");
+
+        co.mark(labelReturn);
+        co.returnValue();
+        co.endMethod();
     }
 
-    private static void createMethod(ClassEmitter ce, Method method) {
+    private static void createMethod(ClassGenerator ce, java.lang.reflect.Method method) {
         if (Modifier.isFinal(method.getModifiers())) {
             return;
         }
-        Signature methodSignature = ReflectionUtils.getMethodSignature(method);
-        CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, methodSignature, getTypes(method.getExceptionTypes()));
+        Method methodSignature = ReflectionUtils.getMethodSignature(method);
+        MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, methodSignature, getTypes(method.getExceptionTypes()),
+                ReflectionUtils.getParameterNames(method));
         // call delegatee
-        co.load_this();
-        co.getfield("$$initialized");
-        Label labelInitialized = co.make_label();
-        co.if_jump(CodeEmitter.NE, labelInitialized);
-        co.load_this();
-        co.invoke_virtual_this(new Signature("$initialize", "()V"));
+        co.loadThis();
+        co.getField("$$initialized");
+        Label labelInitialized = co.newLabel();
+        co.ifZCmp(MethodGenerator.NE, labelInitialized);
+        co.loadThis();
+        co.invokeVirtualThis(new Method("$initialize", "()V"));
         co.mark(labelInitialized);
-        co.load_this();
+        co.loadThis();
         int num = method.getParameterTypes().length;
         for (int i = 0; i < num; i++) {
-            co.load_arg(i);
+            co.loadArg(i);
         }
-        co.super_invoke();
-        co.return_value();
-        co.end_method();
+        co.invokeSuper();
+        co.returnValue();
+        co.endMethod();
     }
 
     private static Type[] getInterfaceTypes(Class<?> clazz) {

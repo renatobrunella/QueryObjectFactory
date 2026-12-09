@@ -1,7 +1,7 @@
 package uk.co.brunella.qof.session;
 
 import org.hsqldb.jdbc.JDBCDataSource;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.LoggingDelegationProxy;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
@@ -12,7 +12,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.logging.Logger;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class DefaultSessionContextTest {
 
@@ -134,7 +134,7 @@ public class DefaultSessionContextTest {
 
         assertNotNull(c1);
         assertNotNull(c2);
-        assertNotSame("The two connection must not be the same", c1, c2);
+        assertNotSame(c1, c2, "The two connection must not be the same");
     }
 
     @Test
@@ -178,7 +178,7 @@ public class DefaultSessionContextTest {
         }
 
         assertNotNull(c1);
-        assertSame("The two connection must be the same", c1, c2);
+        assertSame(c1, c2, "The two connection must be the same");
     }
 
     @Test

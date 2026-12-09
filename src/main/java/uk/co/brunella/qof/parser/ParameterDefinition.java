@@ -19,58 +19,59 @@
 package uk.co.brunella.qof.parser;
 
 /**
- * Specification of a parameter definition.
+ * Parameter definition embedded in an SQL statement.
  */
 public interface ParameterDefinition extends Definition {
 
     /**
-     * Returns an array of SQL parameter names (for callable statements).
-     * Can be empty.
+     * Returns the SQL parameter names (for callable statements).
      *
-     * @return array of SQL parameter names
+     * @return array of SQL parameter names, or {@code null} if there are none
      */
     String[] getNames();
 
     /**
-     * Returns the names of the fields if the parameter is a Java bean.
+     * Returns the chain of field names if the parameter is a Java Bean.
      *
-     * @return name of the fields in a Java bean parameter.
+     * @return names of the fields in a Java Bean parameter, or {@code null}
      */
     String[] getFields();
 
     /**
-     * Returns an array of SQL parameter indexes.
-     * Can be empty.
+     * Returns the SQL parameter indexes.
      *
-     * @return array of SQL parameter indexes
+     * @return array of SQL parameter indexes, or {@code null} if there are none
      */
     int[] getIndexes();
 
     /**
-     * Returns the index of the parameter in the query method or -1 if named parameter.
+     * Returns the 1-based index of the parameter in the query method, or -1 if the parameter
+     * is referenced by name.
      *
-     * @return parameter index in query method
+     * @return parameter index in the query method
      */
     int getParameter();
 
     /**
-     * Returns the name of the parameter in the query method if it was named or null.
+     * Returns the name of the parameter in the query method, or {@code null} if the parameter
+     * is referenced by index.
      *
-     * @return parameter name in query method
+     * @return parameter name in the query method
      */
     String getParameterName();
 
     /**
-     * Returns the type of the parameter (string, int, etc.).
+     * Returns the mapping type of the parameter ({@code string}, {@code int}, etc.), or {@code null}
+     * if no type is defined.
      *
-     * @return type of the parameter
+     * @return the mapping type
      */
     String getType();
 
     /**
-     * Returns the parameter separator for array parameter types.
+     * Returns the separator placed between the expanded placeholders of an array parameter.
      *
-     * @return parameter separator
+     * @return parameter separator, or {@code null} if none is defined
      */
     String getParameterSeparator();
 }

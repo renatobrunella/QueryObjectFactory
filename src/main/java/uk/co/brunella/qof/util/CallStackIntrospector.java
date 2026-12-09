@@ -18,68 +18,41 @@
  */
 package uk.co.brunella.qof.util;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.security.AccessController;
-import java.security.PrivilegedAction;
+import java.lang.StackWalker.StackFrame;
 
 /**
  * Utility class to retrieve call stack information.
  */
 public class CallStackIntrospector {
 
-    private static Method GET_CLASS_CONTEXT;
-    private static SecurityManager SECURITY_MANAGER;
-
-    static {
-        SECURITY_MANAGER = System.getSecurityManager();
-        if (SECURITY_MANAGER == null) {
-            SECURITY_MANAGER = new SecurityManager();
-        }
-
-        AccessController.doPrivileged(new PrivilegedAction<Object>() {
-            public Object run() {
-                Class<?> securityManagerClass;
-                try {
-                    securityManagerClass = Class.forName("java.lang.SecurityManager");
-                    GET_CLASS_CONTEXT = securityManagerClass.getDeclaredMethod("getClassContext");
-                    GET_CLASS_CONTEXT.setAccessible(true);
-                } catch (ClassNotFoundException | SecurityException | NoSuchMethodException ignored) {
-                }
-                return null;
-            }
-        });
-    }
+    private static final StackWalker STACK_WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
     /**
-     * Returns the current call stack as an array of <code>Class</code>.
+     * Returns the declaring classes of the frames on the current call stack, innermost frame first.
      *
-     * @return Array of classes
+     * @return array of classes
      */
     static Class<?>[] getCallStack() {
-        if (GET_CLASS_CONTEXT != null) {
-            try {
-                return (Class<?>[]) GET_CLASS_CONTEXT.invoke(SECURITY_MANAGER, (Object[]) null);
-            } catch (IllegalArgumentException | IllegalAccessException | InvocationTargetException ignored) {
-            }
-        }
-        return null;
+        return STACK_WALKER.walk(frames -> frames.map(StackFrame::getDeclaringClass).toArray(Class<?>[]::new));
     }
 
     /**
-     * Returns the class of the caller.
+     * Returns the class that called the method from which {@code getCaller()} is invoked.
      *
-     * @return Caller class
+     * <p>For example, if {@code A.foo()} calls {@code B.bar()} and {@code B.bar()} calls
+     * {@code getCaller()}, this method returns {@code A}.</p>
+     *
+     * @return the caller class, or {@code null} if the call stack is not deep enough
      */
     public static Class<?> getCaller() {
         return getCaller(1);
     }
 
     /**
-     * Returns the class of the caller at a given stack level.
+     * Returns the class at the given level of the call stack.
      *
-     * @param level Stack level starting at 0 for the immediate caller
-     * @return Caller class at given level or <code>null</code>
+     * @param level stack level, where 0 is the class that calls this method
+     * @return the class at the given level, or {@code null} if the level is outside the call stack
      */
     static Class<?> getCaller(int level) {
         Class<?>[] callStack = getCallStack();

@@ -18,9 +18,9 @@
  */
 package uk.co.brunella.qof.customizer;
 
-import net.sf.cglib.core.ClassEmitter;
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Constants;
+import org.objectweb.asm.Opcodes;
+import uk.co.brunella.qof.codegen.MethodGenerator;
+import uk.co.brunella.qof.codegen.ClassGenerator;
 import org.objectweb.asm.Label;
 
 import java.lang.reflect.Method;
@@ -29,11 +29,16 @@ import java.lang.reflect.Modifier;
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Provides the default implementation of a ConnectionFactoryCustomizer.
+ * Default {@code ConnectionFactoryCustomizer} that stores the connection in a field.
  * <p>
- * This customizer implements getConnection() and setConnection() methods and
- * a private field to store it if the super class does not have a <code>getConnection()</code>
- * method defined.
+ * If the superclass does not implement {@code getConnection()}, this customizer adds a
+ * private field that holds the connection, a {@code setConnection(Connection)} method
+ * that sets it and a {@code getConnection()} method that returns it or throws an
+ * {@code SQLException} if no connection was set. If the superclass implements
+ * {@code getConnection()} but not {@code setConnection(Connection)}, the generated
+ * {@code setConnection(Connection)} throws a {@code RuntimeException}.
+ * {@code ungetConnection(Connection)} is generated as an empty method unless the
+ * superclass implements it.
  *
  * @see ConnectionFactoryCustomizer
  */
@@ -42,53 +47,53 @@ public class DefaultConnectionFactoryCustomizer implements ConnectionFactoryCust
     private static final Class<?>[] CONNECTION_PARAMETER_TYPES = new Class<?>[]{java.sql.Connection.class};
     private static final String FIELD_NAME_CONNECTION = "$connection";
 
-    public void emitFields(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
+    public void emitFields(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
         if (isMethodMissing(superClass, "getConnection", null, java.sql.Connection.class)) {
-            ce.declare_field(Constants.ACC_PRIVATE, FIELD_NAME_CONNECTION, TYPE_Connection, null);
+            ce.declareField(Opcodes.ACC_PRIVATE, FIELD_NAME_CONNECTION, TYPE_Connection, null);
         }
     }
 
-    public void emitGetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
+    public void emitGetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
         if (isMethodMissing(superClass, "getConnection", null, java.sql.Connection.class)) {
-            CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_getConnection, null);
+            MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_getConnection, null);
 
             // check if connection was set
-            co.load_this();
-            co.getfield(FIELD_NAME_CONNECTION);
-            Label labelNonNull = co.make_label();
-            co.ifnonnull(labelNonNull);
-            co.throw_exception(TYPE_SQLException, "Connection was not set");
+            co.loadThis();
+            co.getField(FIELD_NAME_CONNECTION);
+            Label labelNonNull = co.newLabel();
+            co.ifNonNull(labelNonNull);
+            co.throwException(TYPE_SQLException, "Connection was not set");
 
             co.mark(labelNonNull);
-            co.load_this();
-            co.getfield(FIELD_NAME_CONNECTION);
-            co.return_value();
-            co.end_method();
+            co.loadThis();
+            co.getField(FIELD_NAME_CONNECTION);
+            co.returnValue();
+            co.endMethod();
         }
     }
 
-    public void emitUngetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
+    public void emitUngetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
         if (isMethodMissing(superClass, "ungetConnection", CONNECTION_PARAMETER_TYPES, null)) {
             // empty method
-            CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_ungetConnection, null);
-            co.return_value();
-            co.end_method();
+            MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_ungetConnection, null, new String[]{"connection"});
+            co.returnValue();
+            co.endMethod();
         }
     }
 
-    public void emitSetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce) {
+    public void emitSetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce) {
         // only create the setConnection method if a getConnection method is NOT defined
         if (isMethodMissing(superClass, "getConnection", null, java.sql.Connection.class)) {
-            CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_setConnection, null);
-            co.load_this();
-            co.load_arg(0);
-            co.putfield(FIELD_NAME_CONNECTION);
-            co.return_value();
-            co.end_method();
+            MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_setConnection, null, new String[]{"connection"});
+            co.loadThis();
+            co.loadArg(0);
+            co.putField(FIELD_NAME_CONNECTION);
+            co.returnValue();
+            co.endMethod();
         } else if (isMethodMissing(superClass, "setConnection", CONNECTION_PARAMETER_TYPES, null)) {
-            CodeEmitter co = ce.begin_method(Constants.ACC_PUBLIC, SIG_setConnection, null);
-            co.throw_exception(TYPE_RuntimeException, "Connection cannot be set");
-            co.end_method();
+            MethodGenerator co = ce.beginMethod(Opcodes.ACC_PUBLIC, SIG_setConnection, null, new String[]{"connection"});
+            co.throwException(TYPE_RuntimeException, "Connection cannot be set");
+            co.endMethod();
         }
     }
 

@@ -18,9 +18,9 @@
  */
 package uk.co.brunella.qof.adapter;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
+import uk.co.brunella.qof.codegen.MethodGenerator;
+import uk.co.brunella.qof.codegen.Local;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.QueryObjectFactory;
@@ -33,13 +33,13 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * EnumerationAdapter is a generator mapping adapter for Java enumerations.
+ * Generator mapping adapter for Java enumerations.
  *
- * <p>The default registered enum adapter uses <code>enum.name()</code> to
- * map an enumeration to a VARCHAR and <code>enum.valueOf(String)</code> to map it back.</p>
- * <p>Clients can use the <code>register(String, String, String)</code> to register
- * an enumeration adapter that uses different methods like <code>toString()</code> to
- * map enumerations from and to strings.</p>
+ * <p>The default enum adapter uses {@code name()} to map an enumeration constant to a
+ * {@code VARCHAR} and the static {@code valueOf(String)} method to map it back.</p>
+ * <p>Clients can call {@link #register(String, String, String)} to register an enumeration
+ * adapter that uses other methods, such as {@code toString()}, to map enumerations to and
+ * from strings.</p>
  *
  * @see #register()
  * @see #register(String, String, String)
@@ -62,47 +62,47 @@ public class EnumerationAdapter implements GeneratorMappingAdapter {
     }
 
     /**
-     * Register the mapping adapter with the default name "enum".
+     * Registers the mapping adapter globally with the default name "enum".
      */
     public static void register() {
         QueryObjectFactoryDelegator.registerMapper_(null, "enum", new EnumerationAdapter("name", "valueOf"));
     }
 
     /**
-     * Register the mapping adapter with the specified name.
+     * Registers the mapping adapter with the given name for the class loader of the calling class.
      *
-     * @param typeName              type name
-     * @param stringMethodName      method name of method returning string representation
-     *                              of enumeration like <code>name</code> or <code>toString</code>
-     * @param enumerationMethodName static method name of method returning an enumeration from a string
-     *                              like <code>valueOf</code>
+     * @param typeName              the type name to use in parameter and result definitions
+     * @param stringMethodName      name of the instance method that returns the string representation
+     *                              of an enumeration constant, such as {@code name} or {@code toString}
+     * @param enumerationMethodName name of the static method that returns the enumeration constant for
+     *                              a string, such as {@code valueOf}
      */
     public static void register(String typeName, String stringMethodName, String enumerationMethodName) {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        QueryObjectFactoryDelegator.registerMapper_(classLoader, typeName, new EnumerationAdapter(stringMethodName, enumerationMethodName));
+        Class<?> caller = CallStackIntrospector.getCaller();
+        QueryObjectFactoryDelegator.registerMapper_(caller, typeName, new EnumerationAdapter(stringMethodName, enumerationMethodName));
     }
 
-    public void generateFromResult(ResultMapping resultMapping, CodeEmitter co, Local result, int[] indexes) {
-        co.load_local(result);
+    public void generateFromResult(ResultMapping resultMapping, MethodGenerator co, Local result, int[] indexes) {
+        co.loadLocal(result);
         co.push(indexes[0]);
-        co.invoke_interface(result.getType(), Constants.SIG_getString);
+        co.invokeInterface(result.getType(), Constants.SIG_getString);
         emitProcessResult(resultMapping, co);
     }
 
-    public void generateFromResultSet(ResultMapping resultMapping, CodeEmitter co, Local resultSet, String[] columns) {
-        co.load_local(resultSet);
+    public void generateFromResultSet(ResultMapping resultMapping, MethodGenerator co, Local resultSet, String[] columns) {
+        co.loadLocal(resultSet);
         co.push(columns[0]);
-        co.invoke_interface(Constants.TYPE_ResultSet, Constants.SIG_getStringNamed);
+        co.invokeInterface(Constants.TYPE_ResultSet, Constants.SIG_getStringNamed);
         emitProcessResult(resultMapping, co);
     }
 
-    private void emitProcessResult(ResultMapping resultMapping, CodeEmitter co) {
-        Local localResult = co.make_local(Constants.TYPE_String);
-        co.store_local(localResult);
-        Label labelNull = co.make_label();
-        co.load_local(localResult);
-        co.ifnull(labelNull);
-        co.load_local(localResult);
+    private void emitProcessResult(ResultMapping resultMapping, MethodGenerator co) {
+        Local localResult = co.makeLocal("result", Constants.TYPE_String);
+        co.storeLocal(localResult);
+        Label labelNull = co.newLabel();
+        co.loadLocal(localResult);
+        co.ifNull(labelNull);
+        co.loadLocal(localResult);
         Type enumType;
         if (resultMapping.getConstructor() != null) {
             enumType = Type.getType(resultMapping.getConstructor()
@@ -112,56 +112,56 @@ public class EnumerationAdapter implements GeneratorMappingAdapter {
         } else {
             enumType = Type.getType(resultMapping.getType());
         }
-        co.invoke_static(enumType, new Signature(enumerationMethodName, "(Ljava/lang/String;)" + enumType.getDescriptor()));
-        Label labelEnd = co.make_label();
+        co.invokeStatic(enumType, new Method(enumerationMethodName, "(Ljava/lang/String;)" + enumType.getDescriptor()));
+        Label labelEnd = co.newLabel();
         co.goTo(labelEnd);
         co.mark(labelNull);
-        co.aconst_null();
+        co.aconstNull();
         co.mark(labelEnd);
     }
 
-    public void generateToPreparedStatement(ParameterMapping parameterMapping, CodeEmitter co, Local preparedStatement, int[] indexes, Local indexOffset) {
-        Local localEnum = co.make_local();
-        Label labelNull = co.make_label();
-        Label labelEnd = co.make_label();
-        co.store_local(localEnum);
-        co.load_local(localEnum);
-        co.ifnull(labelNull);
+    public void generateToPreparedStatement(ParameterMapping parameterMapping, MethodGenerator co, Local preparedStatement, int[] indexes, Local indexOffset) {
+        Local localEnum = co.makeLocal("enumValue", Constants.TYPE_Object);
+        Label labelNull = co.newLabel();
+        Label labelEnd = co.newLabel();
+        co.storeLocal(localEnum);
+        co.loadLocal(localEnum);
+        co.ifNull(labelNull);
         // not null
-        co.load_local(localEnum);
-        co.invoke_virtual(Type.getType(parameterMapping.getType()), new Signature(stringMethodName, "()Ljava/lang/String;"));
-        Local localString = co.make_local(Constants.TYPE_String);
-        co.store_local(localString);
-        co.load_local(preparedStatement);
+        co.loadLocal(localEnum);
+        co.invokeVirtual(Type.getType(parameterMapping.getType()), new Method(stringMethodName, "()Ljava/lang/String;"));
+        Local localString = co.makeLocal("string", Constants.TYPE_String);
+        co.storeLocal(localString);
+        co.loadLocal(preparedStatement);
         co.push(indexes[0]);
         if (indexOffset != null) {
-            co.load_local(indexOffset);
-            co.math(CodeEmitter.ADD, Constants.TYPE_int);
+            co.loadLocal(indexOffset);
+            co.math(MethodGenerator.ADD, Constants.TYPE_int);
         }
-        co.load_local(localString);
-        co.invoke_interface(Constants.TYPE_PreparedStatement, Constants.SIG_setString);
+        co.loadLocal(localString);
+        co.invokeInterface(Constants.TYPE_PreparedStatement, Constants.SIG_setString);
         co.goTo(labelEnd);
 
         co.mark(labelNull);
         // null
-        co.load_local(preparedStatement);
+        co.loadLocal(preparedStatement);
         co.push(indexes[0]);
         if (indexOffset != null) {
-            co.load_local(indexOffset);
-            co.math(CodeEmitter.ADD, Constants.TYPE_int);
+            co.loadLocal(indexOffset);
+            co.math(MethodGenerator.ADD, Constants.TYPE_int);
         }
         co.push(java.sql.Types.VARCHAR);
-        co.invoke_interface(Constants.TYPE_PreparedStatement, Constants.SIG_setNull);
+        co.invokeInterface(Constants.TYPE_PreparedStatement, Constants.SIG_setNull);
 
         co.mark(labelEnd);
     }
 
-    public void generateRegisterOutputParameters(ResultMapping resultMapping, CodeEmitter co, Local callableStatement,
+    public void generateRegisterOutputParameters(ResultMapping resultMapping, MethodGenerator co, Local callableStatement,
                                                  int[] indexes) {
-        co.load_local(callableStatement);
+        co.loadLocal(callableStatement);
         co.push(indexes[0]);
         co.push(java.sql.Types.VARCHAR);
-        co.invoke_interface(Constants.TYPE_CallableStatement, Constants.SIG_registerOutParameter);
+        co.invokeInterface(Constants.TYPE_CallableStatement, Constants.SIG_registerOutParameter);
     }
 
     public int getNumberOfColumns() {
@@ -176,9 +176,9 @@ public class EnumerationAdapter implements GeneratorMappingAdapter {
      * Delegator object to access protected static methods in QueryObjectFactory
      */
     private static class QueryObjectFactoryDelegator extends QueryObjectFactory {
-        static void registerMapper_(ClassLoader classLoader, String type, MappingAdapter adapter) {
-            unregisterMapper(classLoader, type);
-            registerMapper(classLoader, type, adapter);
+        static void registerMapper_(Class<?> caller, String type, MappingAdapter adapter) {
+            unregisterMapper(caller, type);
+            registerMapper(caller, type, adapter);
         }
     }
 

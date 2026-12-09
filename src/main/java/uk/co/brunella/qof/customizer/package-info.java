@@ -18,7 +18,7 @@
  */
 
 /**
- * Provides classes, interfaces for customizing the code generation.
+ * Provides interfaces and classes to customize code generation.
  *
  * @since 1.0.0
  */

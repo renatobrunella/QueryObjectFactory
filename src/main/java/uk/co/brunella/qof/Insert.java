@@ -30,11 +30,13 @@ import java.lang.annotation.*;
  * void insertPerson(int id, String name);
  * </pre></blockquote>
  *
- * <p> <code>{%1}</code> defines a parameter mapping to the primitive type parameter <code>id</code>
- * <p> <code>{%2}</code> defines a parameter mapping to the <code>String</code> type parameter <code>name</code>
+ * <p> {@code {%1}} defines a parameter mapping to the primitive type parameter {@code id}
+ * <p> {@code {%2}} defines a parameter mapping to the {@code String} parameter {@code name}
  *
- * <p> If the return parameter of the insert method is <code>int</code> or <code>int[]</code> for collections
- * then the implementation of the method will return the insert count for each SQL insert statement:
+ * <p> The return type of an insert method is {@code void} or {@code int}. If the parameters are
+ * collections, the statement is executed once per element and the return type is {@code void}
+ * or {@code int[]}. An {@code int} or {@code int[]} return value contains the insert count of
+ * each executed statement:
  *
  * <blockquote><pre>
  * &#64;Insert(sql = "insert into person (id, name) values ({%1}, {%2})")
@@ -48,7 +50,7 @@ import java.lang.annotation.*;
 @Documented
 public @interface Insert {
     /**
-     * This is the SQL statement.
+     * Returns the SQL statement with embedded parameter definitions.
      *
      * @return SQL statement
      * @see SqlParser

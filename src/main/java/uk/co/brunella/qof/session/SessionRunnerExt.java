@@ -19,42 +19,41 @@
 package uk.co.brunella.qof.session;
 
 /**
- * The <code>SessionRunnerExt</code> interface extends <code>SessionRunner</code>
- * and adds new methods that allow to specify the transaction management type.
+ * Extension of {@code SessionRunner} that adds methods to run code with
+ * bean-managed or container-managed transactions.
  *
- * @param <T> the type of the result of the executed code. If no result is
- *            returned this type should be <code>Void</code>
+ * @param <T> the result type of the executed code; use {@code Void} if it
+ *            returns no result
  * @see SessionRunner
  * @since 1.1.0
  */
 public interface SessionRunnerExt<T> extends SessionRunner<T> {
 
     /**
-     * A call to <code>executeContainerManaged</code> starts a new session and
-     * executes some code in a transactional context using container managed
-     * transaction management.
+     * Starts or joins a session and runs the code using container-managed
+     * transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * Commit and rollback of the transaction are left to the container.
      *
-     * @param arguments arguments that are passed to the executed code
+     * @param arguments the arguments passed to the executed code
      * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @throws SystemException if the executed code throws an exception or an
+     *                         unexpected error occurs
      * @since 1.1.0
      */
     T executeContainerManaged(Object... arguments) throws SystemException;
 
     /**
-     * A call to <code>executeBeanManaged</code> starts a new session and
-     * executes some code in a transactional context using bean managed
-     * transaction management.
+     * Starts or joins a session and runs the code using bean-managed
+     * transactions.
      * <p>
-     * If an exception is thrown by the executed code the
-     * transaction is rolled back otherwise it is committed.
+     * If the code throws an exception or the transaction is marked
+     * rollback-only, the transaction is rolled back; otherwise it is committed.
      *
-     * @param arguments arguments that are passed to the executed code
+     * @param arguments the arguments passed to the executed code
      * @return the result of the executed code
-     * @throws SystemException thrown if an unexpected error occurred
+     * @throws SystemException if the executed code throws an exception or an
+     *                         unexpected error occurs
      * @since 1.1.0
      */
     T executeBeanManaged(Object... arguments) throws SystemException;

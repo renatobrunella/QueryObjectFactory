@@ -18,7 +18,7 @@
  */
 
 /**
- * Provides adapter classes and interfaces.
+ * Provides the mapping adapter interfaces for custom type mappings and the built-in adapters.
  *
  * @since 1.0.0
  */

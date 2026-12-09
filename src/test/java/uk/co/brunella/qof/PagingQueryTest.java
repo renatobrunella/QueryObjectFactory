@@ -1,7 +1,7 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.dialect.SQLDialect;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
@@ -10,14 +10,14 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class PagingQueryTest {
 
     private Connection connection;
     private List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         connection = MockConnectionFactory.getConnection();
         log = ((MockConnectionData) connection).getLog();
@@ -91,6 +91,62 @@ public class PagingQueryTest {
         assertEquals("next()", log.get(i++));
         assertEquals("close()", log.get(i++));
         assertEquals("close()", log.get(i++));
+    }
+
+    @Test
+    public void testOffsetWithoutMaxResults() throws SQLException {
+        // limit ? offset ? - an offset without maxResults must not limit the result to 0 rows
+        QueryObjectFactory.setSQLDialect(new TestDialect(false));
+        SelectQueriesOffsetOnly1 queries = QueryObjectFactory.createQueryObject(SelectQueriesOffsetOnly1.class);
+        queries.setConnection(connection);
+        queries.setFirstResult(2);
+        log.clear();
+        queries.select(88, new java.util.Date(0), "string");
+        assertEquals("prepareStatement(select value from test where id = ? and d= ? and s= ?  limit ? offset ?)", log.get(0));
+        assertEquals("setInt(4," + (Integer.MAX_VALUE - 2) + ")", log.get(1));
+        assertEquals("setInt(5,2)", log.get(2));
+    }
+
+    @Test
+    public void testOffsetWithoutMaxResultsAddOffset() throws SQLException {
+        // the limit is an end row (offset + maxResults) - must not overflow
+        QueryObjectFactory.setSQLDialect(new TestDialect(true));
+        SelectQueriesOffsetOnly2 queries = QueryObjectFactory.createQueryObject(SelectQueriesOffsetOnly2.class);
+        queries.setConnection(connection);
+        queries.setFirstResult(2);
+        log.clear();
+        queries.select(88, new java.util.Date(0), "string");
+        assertEquals("setInt(4," + Integer.MAX_VALUE + ")", log.get(1));
+        assertEquals("setInt(5,2)", log.get(2));
+        // values are reset after the call - maxResults works as before
+        queries.setFirstResult(2).setMaxResults(7);
+        log.clear();
+        queries.select(88, new java.util.Date(0), "string");
+        assertEquals("setInt(4,9)", log.get(1));
+    }
+
+    private static class TestDialect implements SQLDialect {
+        private final boolean addOffset;
+
+        TestDialect(boolean addOffset) {
+            this.addOffset = addOffset;
+        }
+
+        public String getLimitString(String sql, boolean hasOffset) {
+            return hasOffset ? sql + " limit ? offset ?" : sql + " limit ?";
+        }
+
+        public boolean limitAddOffset() {
+            return addOffset;
+        }
+
+        public boolean limitOffsetFirst() {
+            return false;
+        }
+
+        public boolean limitParametersBeforeQueryParameters() {
+            return false;
+        }
     }
 
     @Test
@@ -616,6 +672,12 @@ public class PagingQueryTest {
     }
 
     public interface SelectQueries1 extends SelectQueries {
+    }
+
+    public interface SelectQueriesOffsetOnly1 extends SelectQueries {
+    }
+
+    public interface SelectQueriesOffsetOnly2 extends SelectQueries {
     }
 
     public interface SelectQueries2 extends SelectQueries {

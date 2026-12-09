@@ -1,9 +1,9 @@
 package uk.co.brunella.qof.session;
 
 import org.hsqldb.jdbc.JDBCDataSource;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -11,7 +11,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class RetrySessionRunnerTest {
 
@@ -23,7 +23,7 @@ public class RetrySessionRunnerTest {
         return ds;
     }
 
-    @Before
+    @BeforeEach
     public void setUp() throws SQLException {
         try (Statement stmt = createDataSource().getConnection().createStatement()) {
             try {
@@ -38,7 +38,7 @@ public class RetrySessionRunnerTest {
         SessionContextFactory.setDataSource("RetrySessionRunnerTest", createDataSource());
     }
 
-    @After
+    @AfterEach
     public void tearDown() throws SQLException {
         try (Statement stmt = createDataSource().getConnection().createStatement()) {
             stmt.execute("drop table test");

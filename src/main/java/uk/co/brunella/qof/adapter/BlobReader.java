@@ -26,18 +26,18 @@ import java.sql.Blob;
 import java.sql.SQLException;
 
 /**
- * BlobReader is a helper class to read data from <code>Blob</code>s to a byte-array.
+ * Helper class that reads the content of a {@code Blob} into a byte array.
  *
  * @see Blob
  */
 public class BlobReader {
 
     /**
-     * Reads data from a blob.
+     * Reads the content of a blob.
      *
      * @param blob the blob
-     * @return the blob data as string
-     * @throws SQLException an error occurred
+     * @return the blob content as a byte array
+     * @throws SQLException if the blob cannot be accessed
      * @see Blob
      */
     public static byte[] readBlob(Blob blob) throws SQLException {

@@ -18,60 +18,56 @@
  */
 package uk.co.brunella.qof.customizer;
 
-import net.sf.cglib.core.ClassEmitter;
+import uk.co.brunella.qof.codegen.ClassGenerator;
 import uk.co.brunella.qof.BaseQuery;
 
 /**
- * Defines the methods of a customizer for the implementation of the
- * <code>getConnection()</code> and <code>setConnection()</code>.
+ * Customizes how a generated query object implements {@code getConnection()},
+ * {@code ungetConnection(Connection)} and {@code setConnection(Connection)}.
  * <p>
- * The emit methods are called during the code generation to implement
- * connection handling in the generated query object class. It allows query
- * object classes to aquire the database connection from different data sources.
+ * The emit methods are called during code generation to implement connection
+ * handling in the generated query object class. This allows query objects to
+ * obtain the database connection from different sources.
  */
 public interface ConnectionFactoryCustomizer {
 
     /**
-     * This method can add fields to the generated query object if needed by the
-     * <code>getConnection()</code> and <code>setConnection()</code> implementation.
+     * Adds any fields the connection methods need to the generated query object class.
      *
      * @param queryDefinitionClass the annotated query definition class
-     * @param superClass           the super class
-     * @param ce                   the class emitter
+     * @param superClass           the superclass of the generated class
+     * @param ce                   the class generator
      */
-    void emitFields(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce);
+    void emitFields(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce);
 
     /**
-     * This method must implement the <code>getConnection()</code>
-     * method as specified in the <code>BaseQuery</code> interface.
+     * Generates the {@code getConnection()} method specified by {@code BaseQuery}.
      *
      * @param queryDefinitionClass the annotated query definition class
-     * @param superClass           the super class
-     * @param ce                   the class emitter
+     * @param superClass           the superclass of the generated class
+     * @param ce                   the class generator
      * @see BaseQuery#getConnection()
      */
-    void emitGetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce);
+    void emitGetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce);
 
     /**
-     * This method must implement the <code>ungetConnection(Connection)</code>
-     * method as specified in the <code>BaseQuery</code> interface.
+     * Generates the {@code ungetConnection(Connection)} method specified by {@code BaseQuery}.
      *
      * @param queryDefinitionClass the annotated query definition class
-     * @param superClass           the super class
-     * @param ce                   the class emitter
+     * @param superClass           the superclass of the generated class
+     * @param ce                   the class generator
      * @see BaseQuery#ungetConnection(java.sql.Connection)
      */
-    void emitUngetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce);
+    void emitUngetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce);
 
     /**
-     * This method must implement the <code>setConnection()</code>
-     * method as specified in the <code>BaseQuery</code> interface.
+     * Generates the {@code setConnection(Connection)} method specified by {@code BaseQuery}.
      *
      * @param queryDefinitionClass the annotated query definition class
-     * @param superClass           the super class
-     * @param ce                   the class emitter
+     * @param superClass           the superclass of the generated class
+     * @param ce                   the class generator
      * @see BaseQuery#setConnection(java.sql.Connection)
      */
-    void emitSetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassEmitter ce);
+    void emitSetConnection(Class<?> queryDefinitionClass, Class<?> superClass, ClassGenerator ce);
 
 }

@@ -19,65 +19,76 @@
 package uk.co.brunella.qof.session;
 
 /**
- * Extension interface for <code>SessionContext</code>.
- * <p>
- * Add a method to to start a session with a specified transaction management type.
+ * Extension of {@code SessionContext} that adds methods to start a session
+ * with a given transaction management type or session policy.
  *
  * @since 1.1.0
  */
 public interface SessionContextExt extends SessionContext {
 
     /**
-     * This method starts a session using the specified <code>TransactionManagementType</code>.
+     * Starts a new session for the calling thread using the given transaction
+     * management type.
      * <p>
-     * It creates a new session for the calling thread and assigns a
-     * database connection to it and it creates a new transaction.
+     * Obtains a database connection from the data source and creates a user
+     * transaction for the session. The transaction is not begun; call
+     * {@code getUserTransaction().begin()} to begin it.
      * <p>
-     * It must be called by the calling thread before any other method
-     * of this session context can be called.
+     * The calling thread must call this method (or another {@code startSession}
+     * method) before any other method of this session context.
      *
      * @param transactionManagementType the transaction management type
-     * @throws SystemException       Thrown if an unexpected error condition occurs
-     * @throws IllegalStateException Thrown if the session is already started
+     * @throws SystemException       if an unexpected error occurs, or if the session
+     *                               context does not support the transaction management type
+     * @throws IllegalStateException if a session is already running in the calling thread
      * @since 1.1.0
      */
     void startSession(TransactionManagementType transactionManagementType) throws SystemException;
 
     /**
-     * This method starts a session using the specified <code>TransactionManagementType</code>.
+     * Starts or joins a session for the calling thread using the given
+     * transaction management type and session policy.
      * <p>
-     * It creates a new session for the calling thread and assigns a
-     * database connection to it and it creates a new transaction.
+     * If a new session is started, a database connection is obtained from the
+     * data source and a user transaction is created for the session. The
+     * transaction is not begun; call {@code getUserTransaction().begin()} to
+     * begin it. If an existing session is joined, its connection and user
+     * transaction are used.
      * <p>
-     * It must be called by the calling thread before any other method
-     * of this session context can be called.
-     * <p>
-     * Session policy can be specified to require a new session or to join
-     * an existing one.
+     * The calling thread must call this method (or another {@code startSession}
+     * method) before any other method of this session context.
      *
      * @param transactionManagementType the transaction management type
      * @param sessionPolicy             the session policy
-     * @throws SystemException       Thrown if an unexpected error condition occurs
-     * @throws IllegalStateException Thrown if the session is already started
+     * @throws SystemException       if an unexpected error occurs, or if the session
+     *                               context does not support the transaction management type
+     * @throws IllegalStateException if the session policy is
+     *                               {@code MUST_START_NEW_SESSION} and a session is already
+     *                               running, or {@code MUST_JOIN_EXISTING_SESSION} and no
+     *                               session is running in the calling thread
      * @since 1.1.0
      */
     void startSession(TransactionManagementType transactionManagementType, SessionPolicy sessionPolicy) throws SystemException;
 
     /**
-     * This method starts a session.
+     * Starts or joins a session for the calling thread using the given
+     * session policy.
      * <p>
-     * It creates a new session for the calling thread and assigns a
-     * database connection to it and it creates a new transaction.
+     * If a new session is started, a database connection is obtained from the
+     * data source and a user transaction is created for the session. The
+     * transaction is not begun; call {@code getUserTransaction().begin()} to
+     * begin it. If an existing session is joined, its connection and user
+     * transaction are used.
      * <p>
-     * It must be called by the calling thread before any other method
-     * of this session context can be called.
-     * <p>
-     * Session policy can be specified to require a new session or to join
-     * an existing one.
+     * The calling thread must call this method (or another {@code startSession}
+     * method) before any other method of this session context.
      *
-     * @param sessionPolicy The session policy
-     * @throws SystemException       Thrown if an unexpected error condition occurs
-     * @throws IllegalStateException Thrown if the session is already started
+     * @param sessionPolicy the session policy
+     * @throws SystemException       if an unexpected error occurs
+     * @throws IllegalStateException if the session policy is
+     *                               {@code MUST_START_NEW_SESSION} and a session is already
+     *                               running, or {@code MUST_JOIN_EXISTING_SESSION} and no
+     *                               session is running in the calling thread
      * @since 1.1.0
      */
     void startSession(SessionPolicy sessionPolicy) throws SystemException;

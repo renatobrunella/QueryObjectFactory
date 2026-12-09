@@ -18,11 +18,11 @@
  */
 package uk.co.brunella.qof.mapping;
 
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
 
 public interface MethodInfo {
 
-    Signature getSignature();
+    Method getSignature();
 
     int getModifiers();
 

@@ -23,15 +23,15 @@ import uk.co.brunella.qof.parser.SqlParser;
 import java.lang.annotation.*;
 
 /**
- * Defines a call method. Call methods are used to call SQL stored procedures.
+ * Defines a call method. Call methods call stored procedures or functions.
  *
  * <blockquote><pre>
- * &#64;Call(sql = "{ %% = call numberOfPersons({%1}) }")
+ * &#64;Call(sql = "{ {%%} = call numberOfPersons({%1}) }")
  * int numberOfPersons(String name);
  * </pre></blockquote>
  *
- * <p> <code>{%%}</code> defines a result mapping to the primitive type <code>int</code>
- * <p> <code>{%1}</code> defines a parameter mapping to the <code>String</code> type parameter <code>name</code>
+ * <p> {@code {%%}} defines a result mapping to the primitive return type {@code int}
+ * <p> {@code {%1}} defines a parameter mapping to the {@code String} parameter {@code name}
  *
  * @see SqlParser
  */
@@ -40,7 +40,7 @@ import java.lang.annotation.*;
 @Documented
 public @interface Call {
     /**
-     * This is the SQL statement.
+     * Returns the SQL call statement with embedded parameter and result definitions.
      *
      * @return SQL statement
      * @see SqlParser
@@ -48,14 +48,18 @@ public @interface Call {
     String sql();
 
     /**
-     * This is the class that has the static factory method.
+     * Returns the class that declares the static factory method used to create result objects.
+     *
+     * <p> If set, result objects are created by calling the public static method
+     * {@link #factoryMethod()} of this class instead of a constructor. The default
+     * {@code Object.class} means that no factory method is used.
      *
      * @return the static factory class
      */
     Class<?> factoryClass() default Object.class;
 
     /**
-     * This is the name of the static factory method.
+     * Returns the name of the static factory method in {@link #factoryClass()}.
      *
      * @return the static factory method name
      */

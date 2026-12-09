@@ -20,32 +20,47 @@ package uk.co.brunella.qof.util;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
- * Caches generated classes according to a specified key.
- * <code>ClassGenerationCache</code> is thread-safe.
- * Classes are cached separately for each class loader.
+ * Thread-safe cache of generated classes, keyed by an array of classes.
+ *
+ * <p>The cache entries are attached to the first key class that is not a JDK class, so they are
+ * released together with the class loader of that class. If all key classes are JDK classes, the
+ * entries are attached to QOF's class loader.</p>
  */
 public final class ClassGenerationCache {
 
-    private static final Map<ClassLoader, Map<String, Class<?>>> cache = new WeakHashMap<>();
+    /*
+     * The cache for generated classes is attached to the first key class that is not a JDK class (the class the generated class
+     * belongs to). The generated classes live in that class' class loader (or a child of it), so the cache
+     * entries can be garbage collected together with the class loader. A map keyed by class loader would
+     * keep the class loader alive because the cached classes reference it.
+     */
+    private static final ClassValue<Map<String, Class<?>>> cache = new ClassValue<>() {
+        @Override
+        protected Map<String, Class<?>> computeValue(Class<?> type) {
+            return new HashMap<>();
+        }
+    };
 
     ClassGenerationCache() {
     }
 
     /**
-     * Returns a cached class for a specified key.
-     * If no class can be found for the specified key null is returned and
-     * the key is marked for generation. If a key is marked for generation
-     * by another thread this method waits till the other thread completes
-     * generation.
+     * Returns the cached class for the given key.
+     *
+     * <p>If no class is cached for the key, this method marks the key as pending and returns
+     * {@code null}; the caller must then generate the class and call
+     * {@link #putCachedClass(Class, Class[])}, passing {@code null} if generation failed. If the key
+     * is pending because another thread is generating the class, this method waits until that
+     * thread calls {@code putCachedClass}.</p>
      *
      * @param key key for the cached class
-     * @return the cached class or null if not found
+     * @return the cached class, or {@code null} if the caller must generate it
      */
     public static Class<?> getCachedClass(Class<?>... key) {
         Map<String, Class<?>> classCache = getClassCache(key);
+        boolean interrupted = false;
         synchronized (classCache) {
             Class<?> clazz = classCache.get(createMapKey(key));
             while (clazz == GENERATION_PENDING.class) {
@@ -53,9 +68,13 @@ public final class ClassGenerationCache {
                     // wait till the class is generated
                     classCache.wait();
                 } catch (InterruptedException e) {
-                    // ignore
+                    // keep waiting - the class is needed - but restore the interrupt afterwards
+                    interrupted = true;
                 }
                 clazz = classCache.get(createMapKey(key));
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
             }
             if (clazz == null) {
                 classCache.put(createMapKey(key), GENERATION_PENDING.class);
@@ -65,10 +84,10 @@ public final class ClassGenerationCache {
     }
 
     /**
-     * Puts a class into the class cache specified by a key.
-     * If the class is null the key is removed.
+     * Puts a class into the cache under the given key and wakes up threads waiting for it.
+     * If {@code clazz} is {@code null}, the key is removed instead.
      *
-     * @param clazz the cached class
+     * @param clazz the class to cache, or {@code null}
      * @param key   the key
      */
     public static void putCachedClass(Class<?> clazz, Class<?>... key) {
@@ -93,10 +112,15 @@ public final class ClassGenerationCache {
     }
 
     private static Map<String, Class<?>> getClassCache(Class<?>... key) {
-        ClassLoader classLoader = key[0].getClassLoader();
-        synchronized (cache) {
-            return cache.computeIfAbsent(classLoader, k -> new HashMap<>());
+        // attach the cache to the first key class that is not a JDK class (e.g. the factory of a delegator
+        // for java.util.ArrayList) - the generated class lives in that class' class loader (or a child of it)
+        for (Class<?> clazz : key) {
+            if (clazz.getClassLoader() != null) {
+                return cache.get(clazz);
+            }
         }
+        // only JDK classes - the generated class lives in a child of QOF's class loader
+        return cache.get(ClassGenerationCache.class);
     }
 
     private static final class GENERATION_PENDING {

@@ -24,55 +24,55 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
 /**
- * Mapping interface for result mappings.
+ * Mapping of one or more columns of a query result to the return value of a query method.
  */
 public interface ResultMapping extends Mapping {
 
     /**
-     * Initializer.
+     * Initializes the mapping.
      *
-     * @param type                      mapping type
-     * @param collectionType            collection type of method return result
-     * @param beanType                  Java Bean object type of method return result
-     * @param setter                    setter form Java Bean object
+     * @param type                      mapped Java type
+     * @param collectionType            collection type of the method return value, or {@code null}
+     * @param beanType                  Java Bean type of the method return value, or {@code null}
+     * @param setter                    setter of the Java Bean, or {@code null}
      * @param sqlIndexes                array of SQL indexes
      * @param sqlColumns                array of SQL column names
-     * @param adapter                   custom mapping adapter
-     * @param mapKeyType                map key type
-     * @param constructorParameter      index of a parameter in the constructor
-     * @param constructor               constructor
-     * @param staticFactoryMethod       static factory method
-     * @param collectionClass           class of collection
-     * @param collectionInitialCapacity initial capacity of collection
+     * @param adapter                   custom mapping adapter, or {@code null}
+     * @param mapKeyType                map key type, or {@code null} if the mapping is not a map key
+     * @param constructorParameter      1-based index of the constructor parameter, or {@code null}
+     * @param constructor               constructor used to create the result object, or {@code null}
+     * @param staticFactoryMethod       static factory method used to create the result object, or {@code null}
+     * @param collectionClass           user-defined collection class, or {@code null}
+     * @param collectionInitialCapacity initial capacity of the collection
      */
     void setParameters(Class<?> type, Class<?> collectionType, Class<?> beanType, Method setter, int[] sqlIndexes,
                        String[] sqlColumns, MappingAdapter adapter, Class<?> mapKeyType, Integer constructorParameter,
                        Constructor<?> constructor, Method staticFactoryMethod, Class<?> collectionClass, int collectionInitialCapacity);
 
     /**
-     * Returns mapping type.
+     * Returns the mapped Java type.
      *
      * @return mapping type
      */
     Class<?> getType();
 
     /**
-     * Returns the collection type of the method return result or null.
-     * This needs to implement <code>Collection</code>.
+     * Returns the collection type of the method return value, or {@code null} if the method does
+     * not return a collection. The type implements {@code Collection}.
      *
-     * @return collection type of the method return result
+     * @return collection type of the method return value
      */
     Class<?> getCollectionType();
 
     /**
-     * Returns the type of the method return result Java Bean or null.
+     * Returns the Java Bean type of the method return value, or {@code null} if it is not a Java Bean.
      *
      * @return bean type
      */
     Class<?> getBeanType();
 
     /**
-     * Returns the setter of the Java Bean or null.
+     * Returns the setter of the Java Bean, or {@code null}.
      *
      * @return setter
      */
@@ -81,7 +81,7 @@ public interface ResultMapping extends Mapping {
     /**
      * Returns an array with the column names in the SQL statement.
      *
-     * @return array of SQL colum names
+     * @return array of SQL column names
      */
     String[] getSqlColumns();
 
@@ -93,73 +93,74 @@ public interface ResultMapping extends Mapping {
     int[] getSqlIndexes();
 
     /**
-     * Returns a custom mapping adapter.
+     * Returns the custom mapping adapter, or {@code null} if the mapping does not use one.
      *
      * @return mapping adapter
      */
     MappingAdapter getAdapter();
 
     /**
-     * True if the method return result is a collection type.
+     * Returns {@code true} if the method returns a collection.
      *
      * @return uses collection type
      */
     boolean usesCollection();
 
     /**
-     * True if the method return result is either a primitive or an
-     * atomic value (like <code>String</code>).
+     * Returns {@code true} if the method return value is a primitive or an atomic value
+     * (such as {@code String}) rather than an object created from a Java Bean, constructor or
+     * static factory method.
      *
      * @return uses an atomic value
      */
     boolean usesAtomic();
 
     /**
-     * True if mapping is a key for a <code>Map</code>.
+     * Returns {@code true} if the mapping is the key of a {@code Map}.
      *
      * @return is a map key
      */
     boolean isMapKey();
 
     /**
-     * Returns the type of the method return map key or null.
+     * Returns the key type of the returned map, or {@code null} if the mapping is not a map key.
      *
      * @return map key type
      */
     Class<?> getMapKeyType();
 
     /**
-     * Returns the index of a parameter in the constructor or null.
+     * Returns the 1-based index of the constructor parameter, or {@code null}.
      *
      * @return constructor parameter index
      */
     Integer getConstructorParameter();
 
     /**
-     * Returns the constructor or null.
+     * Returns the constructor used to create the result object, or {@code null}.
      *
      * @return constructor
      */
     Constructor<?> getConstructor();
 
     /**
-     * Returns the static factory method or null.
+     * Returns the static factory method used to create the result object, or {@code null}.
      *
      * @return static factory method
      */
     Method getStaticFactoryMethod();
 
     /**
-     * Returns the user defined collection class or null.
+     * Returns the user-defined collection class, or {@code null}.
      *
      * @return collection class
      */
     Class<?> getCollectionClass();
 
     /**
-     * Returns the initial collection size.
+     * Returns the initial capacity of the collection.
      *
-     * @return initial collection size
+     * @return initial collection capacity
      */
     int getInitialCollectionCapacity();
 }

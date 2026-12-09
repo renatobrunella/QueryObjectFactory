@@ -1,15 +1,15 @@
 package uk.co.brunella.qof;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
 
 import java.sql.Connection;
 import java.util.*;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class ConstructorMappingTest {
 
@@ -17,7 +17,7 @@ public class ConstructorMappingTest {
     private PersonQueries personQueries;
     private List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         personQueries = QueryObjectFactory.createQueryObject(PersonQueries.class);
         connection = MockConnectionFactory.getConnection();

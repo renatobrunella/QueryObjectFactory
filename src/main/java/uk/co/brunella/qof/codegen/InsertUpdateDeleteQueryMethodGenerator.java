@@ -18,10 +18,7 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.Block;
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.ParameterReplacer;
@@ -36,11 +33,11 @@ import java.util.List;
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Internal - InsertUpdateDeleteQueryMethodGenerator is the main generator class for insert, update and delete query methods.
+ * Internal - generates the implementation of insert, update and delete query methods.
  */
 public class InsertUpdateDeleteQueryMethodGenerator {
 
-    public static void addInsertUpdateDeleteQueryBody(CodeEmitter co, QueryObjectGenerator generator, Mapper mapper) {
+    public static void addInsertUpdateDeleteQueryBody(MethodGenerator co, QueryObjectGenerator generator, Mapper mapper) {
         if (mapper.getQueryType() == QueryType.INSERT && mapper.usesArray()) {
             throw new ValidationException("Array parameters are not allowed for insert statements");
         }
@@ -51,10 +48,10 @@ public class InsertUpdateDeleteQueryMethodGenerator {
         }
     }
 
-    private static void addInsertUpdateDeleteQueryBodyNoCollection(CodeEmitter co, QueryObjectGenerator generator, Mapper mapper) {
-        Local localConnection = co.make_local(TYPE_Connection);
-        Local localPreparedStatement = co.make_local(TYPE_PreparedStatement);
-        Local localException = co.make_local(TYPE_Throwable);
+    private static void addInsertUpdateDeleteQueryBodyNoCollection(MethodGenerator co, QueryObjectGenerator generator, Mapper mapper) {
+        Local localConnection = co.makeLocal("connection", TYPE_Connection);
+        Local localPreparedStatement = co.makeLocal("preparedStatement", TYPE_PreparedStatement);
+        Local localException = co.makeLocal("exception", TYPE_Throwable);
 
         // check for valid return type
         Class<?> returnType = mapper.getMethod().getReturnInfo().getType();
@@ -66,34 +63,34 @@ public class InsertUpdateDeleteQueryMethodGenerator {
         EmitUtils.emitGetConnection(co, generator, localConnection);
 
         // try {
-        Block tryBlockConnection = co.begin_block();
+        Block tryBlockConnection = co.beginBlock();
 
         // ps = connection.prepareStatement("select count(*) from person");
-        co.load_local(localConnection);
+        co.loadLocal(localConnection);
         pushSql(co, mapper, mapper.getSql());
-        co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-        co.store_local(localPreparedStatement);
+        co.invokeInterface(TYPE_Connection, SIG_prepareStatement);
+        co.storeLocal(localPreparedStatement);
 
         // try {
-        Block tryBlockStatement = co.begin_block();
+        Block tryBlockStatement = co.beginBlock();
 
         Local localParameterIndexOffset = null;
         if (mapper.usesArray()) {
-            localParameterIndexOffset = co.make_local(TYPE_int);
+            localParameterIndexOffset = co.makeLocal("parameterIndexOffset", TYPE_int);
             co.push(0);
-            co.store_local(localParameterIndexOffset);
+            co.storeLocal(localParameterIndexOffset);
         }
 
         ParameterMappingGenerator pmg = new ParameterMappingGenerator(co, localPreparedStatement, null, null, localParameterIndexOffset);
         mapper.acceptParameterMappers(pmg);
 
         // ps.executeUpdate();
-        co.load_local(localPreparedStatement);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_executeUpdate);
+        co.loadLocal(localPreparedStatement);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_executeUpdate);
         Local localResult = null;
         if (returnType == Integer.TYPE) {
-            localResult = co.make_local(TYPE_int);
-            co.store_local(localResult);
+            localResult = co.makeLocal("result", TYPE_int);
+            co.storeLocal(localResult);
         } else {
             co.pop();
         }
@@ -107,29 +104,29 @@ public class InsertUpdateDeleteQueryMethodGenerator {
 
         // return result
         if (localResult != null) {
-            co.load_local(localResult);
+            co.loadLocal(localResult);
         }
-        co.return_value();
+        co.returnValue();
         // }
 
         // exception handler
         EmitUtils.emitCatchException(co, tryBlockStatement, null);
-        Block tryBlockStatement2 = co.begin_block();
-        co.store_local(localException);
+        Block tryBlockStatement2 = co.beginBlock();
+        co.storeLocal(localException);
         EmitUtils.emitClose(co, localPreparedStatement);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
         tryBlockStatement2.end();
 
         EmitUtils.emitCatchException(co, tryBlockConnection, null);
         EmitUtils.emitCatchException(co, tryBlockStatement2, null);
-        co.store_local(localException);
+        co.storeLocal(localException);
         EmitUtils.emitUngetConnection(co, generator, localConnection);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
     }
 
-    private static void addInsertUpdateDeleteQueryBodyWithCollection(CodeEmitter co, QueryObjectGenerator generator, Mapper mapper) {
+    private static void addInsertUpdateDeleteQueryBodyWithCollection(MethodGenerator co, QueryObjectGenerator generator, Mapper mapper) {
         MethodParameterInfo[] collectionParameterInfos = mapper.getMethod().getCollectionParameterInfos();
         int numParameterCollections = collectionParameterInfos.length;
 
@@ -143,55 +140,55 @@ public class InsertUpdateDeleteQueryMethodGenerator {
 
         // check for different sizes
         if (numParameterCollections > 1) {
-            Label labelException = co.make_label();
-            Label labelNoException = co.make_label();
+            Label labelException = co.newLabel();
+            Label labelNoException = co.newLabel();
 
             for (int i = 0; i < numParameterCollections - 1; i++) {
-                co.load_arg(collectionParameterInfos[i].getIndex());
-                co.invoke_interface(TYPE_Collection, SIG_size);
-                co.load_arg(collectionParameterInfos[i + 1].getIndex());
-                co.invoke_interface(TYPE_Collection, SIG_size);
-                co.if_icmp(CodeEmitter.NE, labelException);
+                co.loadArg(collectionParameterInfos[i].getIndex());
+                co.invokeInterface(TYPE_Collection, SIG_size);
+                co.loadArg(collectionParameterInfos[i + 1].getIndex());
+                co.invokeInterface(TYPE_Collection, SIG_size);
+                co.ifICmp(MethodGenerator.NE, labelException);
             }
             co.goTo(labelNoException);
 
             co.mark(labelException);
-            co.throw_exception(TYPE_SQLException, EXCEPTION_COLLECTIONS_DIFFERENT_SIZE);
+            co.throwException(TYPE_SQLException, EXCEPTION_COLLECTIONS_DIFFERENT_SIZE);
 
             co.mark(labelNoException);
         }
 
         // if (parameter.size() == 0) return;
-        co.load_arg(collectionParameterInfos[0].getIndex());
-        co.invoke_interface(TYPE_Collection, SIG_size);
-        Label labelNotZero = co.make_label();
-        co.if_jump(CodeEmitter.NE, labelNotZero);
+        co.loadArg(collectionParameterInfos[0].getIndex());
+        co.invokeInterface(TYPE_Collection, SIG_size);
+        Label labelNotZero = co.newLabel();
+        co.ifZCmp(MethodGenerator.NE, labelNotZero);
         if (returnType.isArray()) {
             // push new int[0]
             co.push(0);
-            co.newarray(TYPE_int);
+            co.newArray(TYPE_int);
         }
-        co.return_value();
+        co.returnValue();
         co.mark(labelNotZero);
 
-        Local localConnection = co.make_local(TYPE_Connection);
-        Local localPreparedStatement = co.make_local(TYPE_PreparedStatement);
-        Local localException = co.make_local(TYPE_Throwable);
+        Local localConnection = co.makeLocal("connection", TYPE_Connection);
+        Local localPreparedStatement = co.makeLocal("preparedStatement", TYPE_PreparedStatement);
+        Local localException = co.makeLocal("exception", TYPE_Throwable);
 
         // connection = getConnection();
         EmitUtils.emitGetConnection(co, generator, localConnection);
 
         // try {
-        Block tryBlockConnection = co.begin_block();
+        Block tryBlockConnection = co.beginBlock();
 
         // ps = connection.prepareStatement("select count(*) from person");
-        co.load_local(localConnection);
+        co.loadLocal(localConnection);
         pushSql(co, mapper, mapper.getSql());
-        co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-        co.store_local(localPreparedStatement);
+        co.invokeInterface(TYPE_Connection, SIG_prepareStatement);
+        co.storeLocal(localPreparedStatement);
 
         // try {
-        Block tryBlockStatement = co.begin_block();
+        Block tryBlockStatement = co.beginBlock();
 
         Local localResult = null;
         Local localPartResult = null;
@@ -199,16 +196,16 @@ public class InsertUpdateDeleteQueryMethodGenerator {
 
         if (returnType.isArray()) {
             // result = new int[collection.size()];
-            localResult = co.make_local(TYPE_intArray);
-            localPartResult = co.make_local(TYPE_intArray);
-            co.load_arg(collectionParameterInfos[0].getIndex());
-            co.invoke_interface(TYPE_Collection, SIG_size);
-            co.newarray(TYPE_int);
-            co.store_local(localResult);
+            localResult = co.makeLocal("result", TYPE_intArray);
+            localPartResult = co.makeLocal("partResult", TYPE_intArray);
+            co.loadArg(collectionParameterInfos[0].getIndex());
+            co.invokeInterface(TYPE_Collection, SIG_size);
+            co.newArray(TYPE_int);
+            co.storeLocal(localResult);
             // int index = 0;
-            localIndex = co.make_local(TYPE_int);
+            localIndex = co.makeLocal("index", TYPE_int);
             co.push(0);
-            co.store_local(localIndex);
+            co.storeLocal(localIndex);
         }
 
         // start the loop
@@ -217,42 +214,42 @@ public class InsertUpdateDeleteQueryMethodGenerator {
         // while (iter.hasNext()) {
         // Person person = iter.next();
         // i++;
-        Local localCounter = co.make_local(TYPE_int);
+        Local localCounter = co.makeLocal("counter", TYPE_int);
         co.push(0);
-        co.store_local(localCounter);
+        co.storeLocal(localCounter);
 
         Local[] localIterators = new Local[numParameterCollections];
         Local[] localObjects = new Local[numParameterCollections];
         for (int i = 0; i < numParameterCollections; i++) {
-            localIterators[i] = co.make_local(TYPE_Iterator);
-            co.load_arg(collectionParameterInfos[i].getIndex());
-            co.invoke_interface(TYPE_Collection, SIG_iterator);
-            co.store_local(localIterators[i]);
+            localIterators[i] = co.makeLocal("iterator" + i, TYPE_Iterator);
+            co.loadArg(collectionParameterInfos[i].getIndex());
+            co.invokeInterface(TYPE_Collection, SIG_iterator);
+            co.storeLocal(localIterators[i]);
 
-            localObjects[i] = co.make_local(Type.getType(collectionParameterInfos[i].getCollectionElementType()));
+            localObjects[i] = co.makeLocal("element" + i, Type.getType(collectionParameterInfos[i].getCollectionElementType()));
         }
 
         // while
-        Label labelBeginWhile = co.make_label();
-        Label labelEndWhile = co.make_label();
+        Label labelBeginWhile = co.newLabel();
+        Label labelEndWhile = co.newLabel();
         co.mark(labelBeginWhile);
-        co.load_local(localIterators[0]);
-        co.invoke_interface(TYPE_Iterator, SIG_hasNext);
-        co.if_jump(CodeEmitter.EQ, labelEndWhile);
+        co.loadLocal(localIterators[0]);
+        co.invokeInterface(TYPE_Iterator, SIG_hasNext);
+        co.ifZCmp(MethodGenerator.EQ, labelEndWhile);
 
         for (int i = 0; i < numParameterCollections; i++) {
-            co.load_local(localIterators[i]);
-            co.invoke_interface(TYPE_Iterator, SIG_iterator_next);
-            co.checkcast(Type.getType(collectionParameterInfos[i].getCollectionElementType()));
-            co.store_local(localObjects[i]);
+            co.loadLocal(localIterators[i]);
+            co.invokeInterface(TYPE_Iterator, SIG_iterator_next);
+            co.checkCast(Type.getType(collectionParameterInfos[i].getCollectionElementType()));
+            co.storeLocal(localObjects[i]);
         }
         co.iinc(localCounter, 1);
 
         Local localParameterIndexOffset = null;
         if (mapper.usesArray()) {
-            localParameterIndexOffset = co.make_local(TYPE_int);
+            localParameterIndexOffset = co.makeLocal("parameterIndexOffset", TYPE_int);
             co.push(0);
-            co.store_local(localParameterIndexOffset);
+            co.storeLocal(localParameterIndexOffset);
         }
 
         ParameterMappingGenerator pmg = new ParameterMappingGenerator(co, localPreparedStatement, localObjects,
@@ -268,49 +265,49 @@ public class InsertUpdateDeleteQueryMethodGenerator {
         // } else {
         // ps.execute();
         // }
-        co.load_this();
-        co.getfield(FIELD_NAME_BATCH_SIZE);
-        Label labelNoBatching = co.make_label();
-        co.if_jump(CodeEmitter.LE, labelNoBatching);
+        co.loadThis();
+        co.getField(FIELD_NAME_BATCH_SIZE);
+        Label labelNoBatching = co.newLabel();
+        co.ifZCmp(MethodGenerator.LE, labelNoBatching);
 
-        co.load_local(localPreparedStatement);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_addBatch);
+        co.loadLocal(localPreparedStatement);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_addBatch);
 
         // if (i >= batchSize) {
         // ps.executeBatch();
         // i = 0;
         // }
-        co.load_local(localCounter);
-        co.load_this();
-        co.getfield(FIELD_NAME_BATCH_SIZE);
-        Label labelAfter = co.make_label();
-        co.if_icmp(CodeEmitter.LT, labelAfter);
+        co.loadLocal(localCounter);
+        co.loadThis();
+        co.getField(FIELD_NAME_BATCH_SIZE);
+        Label labelAfter = co.newLabel();
+        co.ifICmp(MethodGenerator.LT, labelAfter);
 
-        co.load_local(localPreparedStatement);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_executeBatch);
+        co.loadLocal(localPreparedStatement);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_executeBatch);
         if (returnType.isArray()) {
-            co.store_local(localPartResult);
+            co.storeLocal(localPartResult);
             // System.arraycopy(partResult, 0, result, index, partResult.length);
-            co.load_local(localPartResult);
+            co.loadLocal(localPartResult);
             co.push(0);
-            co.load_local(localResult);
-            co.load_local(localIndex);
-            co.load_local(localPartResult);
-            co.arraylength();
-            co.invoke_static(TYPE_System, SIG_arraycopy);
+            co.loadLocal(localResult);
+            co.loadLocal(localIndex);
+            co.loadLocal(localPartResult);
+            co.arrayLength();
+            co.invokeStatic(TYPE_System, SIG_arraycopy);
 
             // index += partResult.length;
-            co.load_local(localIndex);
-            co.load_local(localPartResult);
-            co.arraylength();
-            co.math(CodeEmitter.ADD, TYPE_int);
-            co.store_local(localIndex);
+            co.loadLocal(localIndex);
+            co.loadLocal(localPartResult);
+            co.arrayLength();
+            co.math(MethodGenerator.ADD, TYPE_int);
+            co.storeLocal(localIndex);
 
         } else {
             co.pop();
         }
         co.push(0);
-        co.store_local(localCounter);
+        co.storeLocal(localCounter);
 
         co.mark(labelAfter);
 
@@ -320,15 +317,15 @@ public class InsertUpdateDeleteQueryMethodGenerator {
 
         if (returnType.isArray()) {
             // result[index++] = ps.executeUpdate();
-            co.load_local(localResult);
-            co.load_local(localIndex);
+            co.loadLocal(localResult);
+            co.loadLocal(localIndex);
             co.iinc(localIndex, 1);
-            co.load_local(localPreparedStatement);
-            co.invoke_interface(TYPE_PreparedStatement, SIG_executeUpdate);
-            co.array_store(TYPE_int);
+            co.loadLocal(localPreparedStatement);
+            co.invokeInterface(TYPE_PreparedStatement, SIG_executeUpdate);
+            co.arrayStore(TYPE_int);
         } else {
-            co.load_local(localPreparedStatement);
-            co.invoke_interface(TYPE_PreparedStatement, SIG_executeUpdate);
+            co.loadLocal(localPreparedStatement);
+            co.invokeInterface(TYPE_PreparedStatement, SIG_executeUpdate);
             co.pop();
         }
 
@@ -339,25 +336,25 @@ public class InsertUpdateDeleteQueryMethodGenerator {
         // if (batchSize > 0 && i > 0) {
         // ps.executeBatch();
         // }
-        Label labelAfter2 = co.make_label();
-        co.load_local(localCounter);
-        co.if_jump(CodeEmitter.LE, labelAfter2);
-        co.load_this();
-        co.getfield(FIELD_NAME_BATCH_SIZE);
-        co.if_jump(CodeEmitter.LE, labelAfter2);
+        Label labelAfter2 = co.newLabel();
+        co.loadLocal(localCounter);
+        co.ifZCmp(MethodGenerator.LE, labelAfter2);
+        co.loadThis();
+        co.getField(FIELD_NAME_BATCH_SIZE);
+        co.ifZCmp(MethodGenerator.LE, labelAfter2);
 
-        co.load_local(localPreparedStatement);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_executeBatch);
+        co.loadLocal(localPreparedStatement);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_executeBatch);
         if (returnType.isArray()) {
-            co.store_local(localPartResult);
+            co.storeLocal(localPartResult);
             // System.arraycopy(partResult, 0, result, index, partResult.length);
-            co.load_local(localPartResult);
+            co.loadLocal(localPartResult);
             co.push(0);
-            co.load_local(localResult);
-            co.load_local(localIndex);
-            co.load_local(localPartResult);
-            co.arraylength();
-            co.invoke_static(TYPE_System, SIG_arraycopy);
+            co.loadLocal(localResult);
+            co.loadLocal(localIndex);
+            co.loadLocal(localPartResult);
+            co.arrayLength();
+            co.invokeStatic(TYPE_System, SIG_arraycopy);
         } else {
             co.pop();
         }
@@ -373,29 +370,29 @@ public class InsertUpdateDeleteQueryMethodGenerator {
 
         // return result
         if (returnType.isArray()) {
-            co.load_local(localResult);
+            co.loadLocal(localResult);
         }
-        co.return_value();
+        co.returnValue();
         // }
 
         // exception handler
         EmitUtils.emitCatchException(co, tryBlockStatement, null);
-        Block tryBlockStatement2 = co.begin_block();
-        co.store_local(localException);
+        Block tryBlockStatement2 = co.beginBlock();
+        co.storeLocal(localException);
         EmitUtils.emitClose(co, localPreparedStatement);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
         tryBlockStatement2.end();
 
         EmitUtils.emitCatchException(co, tryBlockConnection, null);
         EmitUtils.emitCatchException(co, tryBlockStatement2, null);
-        co.store_local(localException);
+        co.storeLocal(localException);
         EmitUtils.emitUngetConnection(co, generator, localConnection);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
     }
 
-    private static void pushSql(CodeEmitter co, Mapper mapper, String sql) {
+    private static void pushSql(MethodGenerator co, Mapper mapper, String sql) {
         if (mapper.usesArray()) {
             co.push(sql);
             List<ParameterMapping> mappings = mapper.getParameters();
@@ -403,15 +400,15 @@ public class InsertUpdateDeleteQueryMethodGenerator {
                 ParameterMapping mapping = mappings.get(i);
                 if (mapping.usesArray()) {
                     co.push(mapping.getSqlIndexes()[0]); // index
-                    co.load_arg(mapping.getIndex());
-                    co.arraylength(); // numArgs
+                    co.loadArg(mapping.getIndex());
+                    co.arrayLength(); // numArgs
                     if (mapping.getParameterSeparator() == null) {
                         co.push(",");
                     } else {
                         co.push(mapping.getParameterSeparator());
                     }
-                    co.invoke_static(Type.getType(ParameterReplacer.class),
-                            new Signature("replace", "(Ljava/lang/String;IILjava/lang/String;)Ljava/lang/String;"));
+                    co.invokeStatic(Type.getType(ParameterReplacer.class),
+                            new Method("replace", "(Ljava/lang/String;IILjava/lang/String;)Ljava/lang/String;"));
                 }
             }
         } else {

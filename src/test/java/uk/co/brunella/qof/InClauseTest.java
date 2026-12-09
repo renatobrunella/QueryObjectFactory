@@ -1,9 +1,9 @@
 package uk.co.brunella.qof;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import org.junit.Before;
-import org.junit.Test;
+import uk.co.brunella.qof.codegen.MethodGenerator;
+import uk.co.brunella.qof.codegen.Local;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.adapter.DynamicMappingAdapter;
 import uk.co.brunella.qof.adapter.GeneratorMappingAdapter;
 import uk.co.brunella.qof.mapping.ParameterMapping;
@@ -14,8 +14,8 @@ import uk.co.brunella.qof.testtools.MockConnectionFactory;
 import java.sql.*;
 import java.util.*;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 public class InClauseTest {
@@ -26,7 +26,7 @@ public class InClauseTest {
     private DeleteQueries deleteQueries;
     private List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         QueryObjectFactory.registerMapper("dyn", new InClauseDynamicMappingAdapter());
         QueryObjectFactory.registerMapper("gen", new InClauseGeneratorMappingAdapter());
@@ -498,28 +498,28 @@ public class InClauseTest {
 
     public static class InClauseGeneratorMappingAdapter implements GeneratorMappingAdapter {
 
-        public void generateFromResult(ResultMapping resultMapping, CodeEmitter co, Local resultSet, int[] indexes) {
+        public void generateFromResult(ResultMapping resultMapping, MethodGenerator co, Local resultSet, int[] indexes) {
         }
 
-        public void generateFromResultSet(ResultMapping resultMapping, CodeEmitter co, Local resultSet, String[] columns) {
+        public void generateFromResultSet(ResultMapping resultMapping, MethodGenerator co, Local resultSet, String[] columns) {
         }
 
-        public void generateToPreparedStatement(ParameterMapping parameterMapping, CodeEmitter co, Local preparedStatement, int[] indexes, Local indexOffset) {
+        public void generateToPreparedStatement(ParameterMapping parameterMapping, MethodGenerator co, Local preparedStatement, int[] indexes, Local indexOffset) {
             // value is on the stack
-            Local value = co.make_local(TYPE_String);
-            co.store_local(value);
+            Local value = co.makeLocal(TYPE_String);
+            co.storeLocal(value);
 
-            co.load_local(preparedStatement);
+            co.loadLocal(preparedStatement);
             co.push(indexes[0]);
             if (indexOffset != null) {
-                co.load_local(indexOffset);
-                co.math(CodeEmitter.ADD, TYPE_int);
+                co.loadLocal(indexOffset);
+                co.math(MethodGenerator.ADD, TYPE_int);
             }
-            co.load_local(value);
-            co.invoke_interface(TYPE_PreparedStatement, SIG_setString);
+            co.loadLocal(value);
+            co.invokeInterface(TYPE_PreparedStatement, SIG_setString);
         }
 
-        public void generateRegisterOutputParameters(ResultMapping resultMapping, CodeEmitter co, Local callableStatement,
+        public void generateRegisterOutputParameters(ResultMapping resultMapping, MethodGenerator co, Local callableStatement,
                                                      int[] indexes) {
             throw new RuntimeException("Not implemented");
         }

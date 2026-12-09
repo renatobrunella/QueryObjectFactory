@@ -19,35 +19,36 @@
 package uk.co.brunella.qof.parser;
 
 /**
- * Specification of a definition.
+ * Parameter or result definition embedded in an SQL statement.
  */
 public interface Definition {
 
     /**
-     * Returns the type of the parameter (string, int, etc.).
+     * Returns the mapping type ({@code string}, {@code int}, etc.), or {@code null} if no type is defined.
      *
-     * @return type of the parameter
+     * @return the mapping type
      */
     String getType();
 
     /**
-     * Returns true is the definition is a partial definition that needs to be combined.
+     * Returns {@code true} if the definition is a partial definition that must be combined with
+     * other parts.
      *
-     * @return true if definition is partial
+     * @return {@code true} if the definition is partial
      */
     boolean isPartialDefinition();
 
     /**
      * Returns the part number of the partial definition.
      *
-     * @return part number of the partial definition or 0
+     * @return part number of the partial definition, or 0 if the definition is not partial
      */
     int getPartialDefinitionPart();
 
     /**
-     * Returns group name of the partial definition or null.
+     * Returns the group name of the partial definition, or {@code null} if no group is defined.
      *
-     * @return group name of partial definition or null
+     * @return group name of the partial definition, or {@code null}
      */
     String getPartialDefinitionGroup();
 }

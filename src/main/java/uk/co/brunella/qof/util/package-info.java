@@ -18,7 +18,7 @@
  */
 
 /**
- * Internal package.<!-- --> Provides utility classes
+ * Internal package.<!-- --> Provides utility classes for reflection, class generation and class loading.
  *
  * @since 1.0.0
  */

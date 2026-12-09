@@ -25,64 +25,73 @@ import java.sql.SQLException;
 
 
 /**
- * Interface for dynamic custom mappers.
+ * Interface for custom mapping adapters that are called at runtime.
+ *
+ * <p>Unlike a {@link GeneratorMappingAdapter}, which emits bytecode, a dynamic mapping adapter
+ * is stored in the generated query object and its methods are called when a query runs.</p>
+ *
+ * @see GeneratorMappingAdapter
  */
 public interface DynamicMappingAdapter extends MappingAdapter {
 
     /**
-     * Method to map the object <code>value</code> to a prepared statement.
-     * <code>indexes</code> defines the SQL index for the prepared statement to be used
-     * in functions such a <code>setInt(index, value)</code>.
+     * Sets {@code value} as a parameter of a prepared statement.
+     *
+     * <p>{@code indexes} contains the SQL parameter indexes to pass to methods such as
+     * {@code setInt(index, value)}.</p>
      *
      * @param ps      prepared statement
-     * @param value   value object
+     * @param value   value to set
      * @param indexes array of SQL indexes
-     * @throws SQLException if prepared statement throws
+     * @throws SQLException if the prepared statement throws
      */
     void set(PreparedStatement ps, Object value, int[] indexes) throws SQLException;
 
     /**
-     * Method to register an out parameter for a callable statement.
+     * Registers output parameters of a callable statement.
      *
      * @param cs      callable statement
      * @param indexes array of SQL indexes
-     * @throws SQLException if prepared statement throws
+     * @throws SQLException if the callable statement throws
      */
     void registerOutputParameter(CallableStatement cs, int[] indexes) throws SQLException;
 
     /**
-     * Method to map the current record of a result set to the returned object.
-     * <code>indexes</code> defines the SQL indexes for the result set to be used
-     * in functions such a <code>getInt(index)</code>.
+     * Returns a value read from the current row of a result set.
+     *
+     * <p>{@code indexes} contains the SQL column indexes to pass to methods such as
+     * {@code getInt(index)}.</p>
      *
      * @param rs      result set
      * @param indexes array of SQL indexes
-     * @return newly created object
-     * @throws SQLException if prepared statement throws
+     * @return the mapped value
+     * @throws SQLException if the result set throws
      */
     Object get(ResultSet rs, int[] indexes) throws SQLException;
 
     /**
-     * Method to map the current record of a result set to the returned object.
-     * <code>columns</code> defines the SQL column name for the result set to be used
-     * in functions such a <code>getInt(name)</code>.
+     * Returns a value read from the current row of a result set by column name.
+     *
+     * <p>{@code columns} contains the SQL column names to pass to methods such as
+     * {@code getInt(name)}.</p>
      *
      * @param rs      result set
      * @param columns array of SQL column names
-     * @return newly created object
-     * @throws SQLException if prepared statement throws
+     * @return the mapped value
+     * @throws SQLException if the result set throws
      */
     Object get(ResultSet rs, String[] columns) throws SQLException;
 
     /**
-     * Method to map the result of a callable statement to the returned object.
-     * <code>indexes</code> defines the SQL indexes for the result set to be used
-     * in functions such a <code>getInt(index)</code>.
+     * Returns a value read from the output parameters of a callable statement.
+     *
+     * <p>{@code indexes} contains the SQL parameter indexes to pass to methods such as
+     * {@code getInt(index)}.</p>
      *
      * @param cs      callable statement
      * @param indexes array of SQL indexes
-     * @return newly created object
-     * @throws SQLException if prepared statement throws
+     * @return the mapped value
+     * @throws SQLException if the callable statement throws
      */
     Object get(CallableStatement cs, int[] indexes) throws SQLException;
 

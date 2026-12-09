@@ -22,14 +22,14 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 
 /**
- * Defines methods to get a connection from a data source and perform
- * additional configuration of the connection and to close connections.
+ * Obtains, configures and closes the database connections used by sessions.
  * <p>
- * A <code>SessionConnectionHandler</code> is used during starting of a
- * session to get a connection from a data source.
+ * A session context uses its {@code SessionConnectionHandler} to get a
+ * connection from the data source when a session starts, and to close the
+ * connection when the session stops.
  *
- * <p>The <code>DefaultSessionConnectionHandler</code> gets a connection
- * from the data source and sets auto commit to false.</p>
+ * <p>The {@code DefaultSessionConnectionHandler} gets a connection from the
+ * data source and, if configured to do so, sets auto-commit to {@code false}.</p>
  *
  * @see DefaultSessionConnectionHandler
  * @see SessionContextFactory#setSessionConnectionHandler(SessionConnectionHandler)
@@ -43,7 +43,7 @@ public interface SessionConnectionHandler {
      *
      * @param dataSource the data source
      * @return a new connection
-     * @throws SystemException if data source does throw SQLException
+     * @throws SystemException if the connection cannot be obtained
      * @since 1.0.0
      */
     Connection getConnection(DataSource dataSource) throws SystemException;
@@ -52,7 +52,7 @@ public interface SessionConnectionHandler {
      * Closes a connection.
      *
      * @param connection the connection
-     * @throws SystemException if data source does throw SQLException
+     * @throws SystemException if the connection cannot be closed
      * @since 1.0.0
      */
     void closeConnection(Connection connection) throws SystemException;

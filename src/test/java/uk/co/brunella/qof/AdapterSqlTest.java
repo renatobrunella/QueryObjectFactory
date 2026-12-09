@@ -1,8 +1,8 @@
 package uk.co.brunella.qof;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.exception.ValidationException;
 import uk.co.brunella.qof.testtools.MockConnectionData;
 import uk.co.brunella.qof.testtools.MockConnectionFactory;
@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class AdapterSqlTest {
 
@@ -22,7 +22,7 @@ public class AdapterSqlTest {
     AdapterQueries adapterQueries;
     List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         QueryObjectFactory.unregisterMapper("name-gen");
         QueryObjectFactory.unregisterMapper("name-dyn");
@@ -35,7 +35,7 @@ public class AdapterSqlTest {
         adapterQueries.setFetchSize(99);
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         QueryObjectFactory.unregisterMapper("name-gen");
         QueryObjectFactory.unregisterMapper("name-dyn");

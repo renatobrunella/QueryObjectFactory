@@ -27,36 +27,42 @@ import java.util.regex.Pattern;
 
 
 /**
- * A parser to extract parameter and result definitions.
+ * Parser that extracts the parameter and result definitions embedded in an SQL statement.
  *
- * <p> The <code>SqlParser</code> is used to extract parameter and result definitions embedded
- * in the SQL statement.
+ * <p>The definitions are removed from the statement; parameter definitions (and result
+ * definitions of callable statements) are replaced with {@code ?} placeholders.</p>
  *
- * <p> Parameter definitions have the following form:
- * <p> <code>{%#}</code> or <code>{type %#}</code>
- * or <code>{%#.field}</code> or <code>{type %#.field}</code>
- * <p> <code>#</code> is the index of the Java parameter (1..n)
- * <br> <code>field</code> is the name of the field in the mapped Java Bean object
- * <br> <code>type</code> is the optional name of mapper (<code>int</code>, <code>string</code>, etc)
- * <br> Fields can be chained up to 5 levels i.e. <code>{%#.field1.field2}</code>
- * <br> Array parameters can be separated i.e. ...<code>where name like {%1#or name like#}</code>
+ * <p>Parameter definitions have the following form:</p>
+ * <p>{@code {%#}} or {@code {type %#}} or {@code {%#.field}} or {@code {type %#.field}}</p>
+ * <ul>
+ * <li>{@code #} is the index (1..n) or the name of the Java method parameter. Names require
+ * classes compiled with the {@code -parameters} option.</li>
+ * <li>{@code field} is the name of a field in the mapped Java Bean object. Fields can be chained
+ * up to 5 levels, for example {@code {%#.field1.field2}}.</li>
+ * <li>{@code type} is the optional name of a mapper ({@code int}, {@code string}, etc.).</li>
+ * <li>For array parameters, a separator can be defined between {@code #} characters, for example
+ * {@code where name like {%1#or name like#}}. The default separator is a comma.</li>
+ * </ul>
  *
- * <p> Result definitions have the following form:
- * <p> <code>{%%}</code> or <code>{type %%}</code>
- * or <code>{%%.field}</code> or <code>{type %%.field}</code> or <code>{%%*}</code> or <code>{type %%#}</code>
- * <p> <code>field</code> is the name of the field in the mapped Java Bean object
- * <br> <code>type</code> is the optional name of mapper (<code>int</code>, <code>string</code>, etc)
- * <br> <code>{%%*}</code> denotes the map key if the return result type is <code>Map</code>
- * <br> <code>{%%#}</code> is used for constructor parameters <code>#</code> being the index of the parameter (1..n)
+ * <p>Result definitions have the following form:</p>
+ * <p>{@code {%%}} or {@code {type %%}} or {@code {%%.field}} or {@code {type %%.field}} or
+ * {@code {%%*}} or {@code {type %%#}}</p>
+ * <ul>
+ * <li>{@code field} is the name of a field in the mapped Java Bean object.</li>
+ * <li>{@code type} is the optional name of a mapper ({@code int}, {@code string}, etc.).</li>
+ * <li>{@code {%%*}} denotes the map key if the method returns a {@code Map}.</li>
+ * <li>{@code {%%#}} denotes a constructor parameter, where {@code #} is the index of the
+ * parameter (1..n).</li>
+ * </ul>
  *
- * <p> In/out definitions for stored procedure calls have the following form:
- * <p> <code>{result definition,parameter definition}</code> or <code>{parameter definition,result definition}</code>
- * <p> i.e. <code>{%%,%1}</code>, <code>{int %%.id,int %2}</code>
+ * <p>In/out definitions for stored procedure calls have the following form:</p>
+ * <p>{@code {result definition,parameter definition}} or {@code {parameter definition,result definition}},
+ * for example {@code {%%,%1}} or {@code {int %%.id,int %2}}.</p>
  *
- * <p>For partial definitions add <code>@#</code> at the end of the definition where <code>#</code> is the part number.
- * Partial definitions are used for custom mapping adapters when more than one column or parameter maps to the
- * same Java object. If more than one definition with the same type are in the same SQL statement then a group
- * name in brackets is required at the end of the definition <code>[group]</code>.
+ * <p>To define a partial definition, append {@code @#} to the definition, where {@code #} is the part
+ * number. Partial definitions are used by custom mapping adapters when more than one column or parameter
+ * maps to the same Java object. If the same SQL statement contains more than one partial definition
+ * of the same type, append a group name in square brackets, {@code [group]}, to each definition.</p>
  *
  * <p> Examples:
  * <blockquote><pre>
@@ -68,7 +74,7 @@ import java.util.regex.Pattern;
  *
  * delete from person where id = {%1}
  *
- * { %% = call numberOfPersons({%1}) }
+ * { {%%} = call numberOfPersons({%1}) }
  *
  * { call inout({%1,%%}) }
  *
@@ -97,10 +103,13 @@ public class SqlParser {
     private int sqlIndex = 0;
 
     /**
-     * Instantiate and parse a SQL statement.
+     * Creates a parser and parses the given SQL statement.
      *
-     * @param sql                 a SQL statement
-     * @param isCallableStatement true if the SQL statement is a store procedure call
+     * @param sql                 an SQL statement
+     * @param isCallableStatement {@code true} if the SQL statement is a stored procedure call
+     * @throws SqlParserException if the statement contains an invalid definition
+     * @throws uk.co.brunella.qof.exception.ValidationException if the statement contains duplicate
+     *                                                          partial definitions
      */
     public SqlParser(String sql, boolean isCallableStatement) {
         parameterDefs = new ArrayList<>();

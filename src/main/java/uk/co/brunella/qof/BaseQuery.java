@@ -23,13 +23,18 @@ import uk.co.brunella.qof.codegen.QueryObjectGenerator;
 import java.sql.Connection;
 
 /**
- * Defines the basic methods to get and set connections, batch size and fetch size for
- * query objects. <code>BaseQuery</code> is implemented by all query objects.
+ * Defines methods to get and set the connection, the batch size and the fetch size of a
+ * query object. All generated query objects implement {@code BaseQuery}.
  */
 public interface BaseQuery {
 
     /**
-     * Returns the connection used in the query object.
+     * Returns the connection used by the query object.
+     *
+     * <p> Generated query methods call this method to obtain the connection before executing
+     * a statement and call {@link #ungetConnection(Connection)} afterwards. How the connection
+     * is obtained depends on the {@code ConnectionFactoryCustomizer}; by default the connection
+     * set with {@link #setConnection(Connection)} is returned.
      *
      * @return the connection
      * @see #setConnection(Connection)
@@ -38,7 +43,7 @@ public interface BaseQuery {
     Connection getConnection();
 
     /**
-     * Set the connection to be used in the query object.
+     * Sets the connection used by the query object.
      *
      * @param connection the connection
      * @see #getConnection
@@ -46,7 +51,10 @@ public interface BaseQuery {
     void setConnection(Connection connection);
 
     /**
-     * This method is called to return a connection after a <code>getConnection</code> call.
+     * Releases a connection obtained with {@link #getConnection()}.
+     *
+     * <p> Generated query methods call this method after executing a statement. The default
+     * implementation does nothing.
      *
      * @param connection the connection
      * @see #getConnection()
@@ -62,10 +70,11 @@ public interface BaseQuery {
     int getFetchSize();
 
     /**
-     * Sets the fetch size to be used in select queries.
+     * Sets the fetch size used by select queries.
      *
-     * <p> If the query definition class or interface defines the static field <code>DEFAULT_FETCH_SIZE</code>
-     * then batch size will <code>QueryObjectGenerator.DEFAULT_FETCH_SIZE</code>
+     * <p> The initial fetch size is the value of the static field {@code DEFAULT_FETCH_SIZE} if the
+     * query definition class or interface defines it, otherwise
+     * {@code QueryObjectGenerator.DEFAULT_FETCH_SIZE}:
      *
      * <blockquote><pre>
      *    public static final int DEFAULT_FETCH_SIZE = 100;
@@ -86,12 +95,13 @@ public interface BaseQuery {
     int getBatchSize();
 
     /**
-     * Sets the batch size to be used in insert, update, delete and call queries.
+     * Sets the batch size used by insert, update, delete and call methods that take collection parameters.
      *
-     * <p> A batch size of 0 disables batch processing.
+     * <p> A batch size of 0 or less disables batch processing.
      *
-     * <p> If the query definition class or interface defines the static field <code>DEFAULT_BATCH_SIZE</code>
-     * then batch size will <code>QueryObjectGenerator.DEFAULT_BATCH_SIZE</code>
+     * <p> The initial batch size is the value of the static field {@code DEFAULT_BATCH_SIZE} if the
+     * query definition class or interface defines it, otherwise
+     * {@code QueryObjectGenerator.DEFAULT_BATCH_SIZE}:
      *
      * <blockquote><pre>
      *    public static final int DEFAULT_BATCH_SIZE = 100;

@@ -18,9 +18,9 @@
  */
 package uk.co.brunella.qof.adapter;
 
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
+import uk.co.brunella.qof.codegen.MethodGenerator;
+import uk.co.brunella.qof.codegen.Local;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.QueryObjectFactory;
@@ -34,22 +34,22 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * ClobAdapter is a generator mapping adapter for SQL Clob data types.
+ * Generator mapping adapter for SQL {@code CLOB} data types.
  *
- * <p>It maps <code>Clob</code> columns to <code>String</code> and vice versa.</p>
+ * <p>It maps {@code CLOB} columns to {@code String} and vice versa.</p>
  *
  * @see java.sql.Clob
  */
 public class ClobAdapter implements GeneratorMappingAdapter {
 
     private static final Type TYPE_StringReader = Type.getType(StringReader.class);
-    private static final Type TYPE_Blob = Type.getType(java.sql.Blob.class);
+    private static final Type TYPE_Clob = Type.getType(java.sql.Clob.class);
     private static final Type TYPE_ClobReader = Type.getType(ClobReader.class);
-    private static final Signature SIG_setCharacterStream = new Signature("setCharacterStream", "(ILjava/io/Reader;I)V");
-    private static final Signature SIG_ConstructorStringReader = new Signature("<init>", "(Ljava/lang/String;)V");
-    private static final Signature SIG_getClob = new Signature("getClob", "(I)Ljava/sql/Clob;");
-    private static final Signature SIG_getClobNamed = new Signature("getClob", "(Ljava/lang/String;)Ljava/sql/Clob;");
-    private static final Signature SIG_readClob = new Signature("readClob", "(Ljava/sql/Clob;)Ljava/lang/String;");
+    private static final Method SIG_setCharacterStream = new Method("setCharacterStream", "(ILjava/io/Reader;I)V");
+    private static final Method SIG_ConstructorStringReader = new Method("<init>", "(Ljava/lang/String;)V");
+    private static final Method SIG_getClob = new Method("getClob", "(I)Ljava/sql/Clob;");
+    private static final Method SIG_getClobNamed = new Method("getClob", "(Ljava/lang/String;)Ljava/sql/Clob;");
+    private static final Method SIG_readClob = new Method("readClob", "(Ljava/sql/Clob;)Ljava/lang/String;");
     private final static ClobAdapter generator = new ClobAdapter();
     private static Set<Class<?>> typeSet;
 
@@ -59,98 +59,98 @@ public class ClobAdapter implements GeneratorMappingAdapter {
     }
 
     /**
-     * Register the mapping adapter with the default name "clob".
+     * Registers the mapping adapter globally with the default name "clob".
      */
     public static void register() {
         QueryObjectFactoryDelegator.registerMapper_(null, "clob", generator);
     }
 
     /**
-     * Register the mapping adapter with the specified name.
+     * Registers the mapping adapter with the given name for the class loader of the calling class.
      *
-     * @param typeName type name
+     * @param typeName the type name to use in parameter and result definitions
      */
     public static void register(String typeName) {
-        ClassLoader classLoader = CallStackIntrospector.getCaller().getClassLoader();
-        QueryObjectFactoryDelegator.registerMapper_(classLoader, typeName, generator);
+        Class<?> caller = CallStackIntrospector.getCaller();
+        QueryObjectFactoryDelegator.registerMapper_(caller, typeName, generator);
     }
 
-    public void generateFromResult(ResultMapping resultMapping, CodeEmitter co, Local result, int[] indexes) {
-        co.load_local(result);
+    public void generateFromResult(ResultMapping resultMapping, MethodGenerator co, Local result, int[] indexes) {
+        co.loadLocal(result);
         co.push(indexes[0]);
-        co.invoke_interface(result.getType(), SIG_getClob);
+        co.invokeInterface(result.getType(), SIG_getClob);
         emitProcessResult(co);
     }
 
-    public void generateFromResultSet(ResultMapping resultMapping, CodeEmitter co, Local resultSet, String[] columns) {
-        co.load_local(resultSet);
+    public void generateFromResultSet(ResultMapping resultMapping, MethodGenerator co, Local resultSet, String[] columns) {
+        co.loadLocal(resultSet);
         co.push(columns[0]);
-        co.invoke_interface(Constants.TYPE_ResultSet, SIG_getClobNamed);
+        co.invokeInterface(Constants.TYPE_ResultSet, SIG_getClobNamed);
         emitProcessResult(co);
     }
 
-    private void emitProcessResult(CodeEmitter co) {
-        Local localBlob = co.make_local(TYPE_Blob);
-        co.store_local(localBlob);
-        Label labelNull = co.make_label();
-        co.load_local(localBlob);
-        co.ifnull(labelNull);
+    private void emitProcessResult(MethodGenerator co) {
+        Local localClob = co.makeLocal("clob", TYPE_Clob);
+        co.storeLocal(localClob);
+        Label labelNull = co.newLabel();
+        co.loadLocal(localClob);
+        co.ifNull(labelNull);
         // not null
-        co.load_local(localBlob);
-        co.invoke_static(TYPE_ClobReader, SIG_readClob);
+        co.loadLocal(localClob);
+        co.invokeStatic(TYPE_ClobReader, SIG_readClob);
 
-        Label labelEnd = co.make_label();
+        Label labelEnd = co.newLabel();
         co.goTo(labelEnd);
 
         // null
         co.mark(labelNull);
-        co.aconst_null();
+        co.aconstNull();
         co.mark(labelEnd);
     }
 
-    public void generateToPreparedStatement(ParameterMapping parameterMapping, CodeEmitter co, Local preparedStatement, int[] indexes, Local indexOffset) {
-        Local localString = co.make_local(Constants.TYPE_String);
-        Label labelNull = co.make_label();
-        Label labelEnd = co.make_label();
-        co.store_local(localString);
-        co.load_local(localString);
-        co.ifnull(labelNull);
+    public void generateToPreparedStatement(ParameterMapping parameterMapping, MethodGenerator co, Local preparedStatement, int[] indexes, Local indexOffset) {
+        Local localString = co.makeLocal("string", Constants.TYPE_String);
+        Label labelNull = co.newLabel();
+        Label labelEnd = co.newLabel();
+        co.storeLocal(localString);
+        co.loadLocal(localString);
+        co.ifNull(labelNull);
         // not null
-        co.load_local(preparedStatement);
+        co.loadLocal(preparedStatement);
         co.push(indexes[0]);
         if (indexOffset != null) {
-            co.load_local(indexOffset);
-            co.math(CodeEmitter.ADD, Constants.TYPE_int);
+            co.loadLocal(indexOffset);
+            co.math(MethodGenerator.ADD, Constants.TYPE_int);
         }
-        co.new_instance(TYPE_StringReader);
+        co.newInstance(TYPE_StringReader);
         co.dup();
-        co.load_local(localString);
-        co.invoke_constructor(TYPE_StringReader, SIG_ConstructorStringReader);
-        co.load_local(localString);
-        co.invoke_virtual(Constants.TYPE_String, Constants.SIG_length);
-        co.invoke_interface(Constants.TYPE_PreparedStatement, SIG_setCharacterStream);
+        co.loadLocal(localString);
+        co.invokeConstructor(TYPE_StringReader, SIG_ConstructorStringReader);
+        co.loadLocal(localString);
+        co.invokeVirtual(Constants.TYPE_String, Constants.SIG_length);
+        co.invokeInterface(Constants.TYPE_PreparedStatement, SIG_setCharacterStream);
         co.goTo(labelEnd);
 
         co.mark(labelNull);
         // null
-        co.load_local(preparedStatement);
+        co.loadLocal(preparedStatement);
         co.push(indexes[0]);
         if (indexOffset != null) {
-            co.load_local(indexOffset);
-            co.math(CodeEmitter.ADD, Constants.TYPE_int);
+            co.loadLocal(indexOffset);
+            co.math(MethodGenerator.ADD, Constants.TYPE_int);
         }
         co.push(java.sql.Types.CLOB);
-        co.invoke_interface(Constants.TYPE_PreparedStatement, Constants.SIG_setNull);
+        co.invokeInterface(Constants.TYPE_PreparedStatement, Constants.SIG_setNull);
 
         co.mark(labelEnd);
     }
 
-    public void generateRegisterOutputParameters(ResultMapping resultMapping, CodeEmitter co, Local callableStatement,
+    public void generateRegisterOutputParameters(ResultMapping resultMapping, MethodGenerator co, Local callableStatement,
                                                  int[] indexes) {
-        co.load_local(callableStatement);
+        co.loadLocal(callableStatement);
         co.push(indexes[0]);
         co.push(java.sql.Types.CLOB);
-        co.invoke_interface(Constants.TYPE_CallableStatement, Constants.SIG_registerOutParameter);
+        co.invokeInterface(Constants.TYPE_CallableStatement, Constants.SIG_registerOutParameter);
     }
 
     public int getNumberOfColumns() {
@@ -165,9 +165,9 @@ public class ClobAdapter implements GeneratorMappingAdapter {
      * Delegator object to access protected static methods in QueryObjectFactory
      */
     private static class QueryObjectFactoryDelegator extends QueryObjectFactory {
-        static void registerMapper_(ClassLoader classLoader, String type, MappingAdapter adapter) {
-            unregisterMapper(classLoader, type);
-            registerMapper(classLoader, type, adapter);
+        static void registerMapper_(Class<?> caller, String type, MappingAdapter adapter) {
+            unregisterMapper(caller, type);
+            registerMapper(caller, type, adapter);
         }
     }
 

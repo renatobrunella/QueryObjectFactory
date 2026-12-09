@@ -30,15 +30,18 @@ public final class ObjectInstantiator {
     }
 
     /**
-     * Creates a new instance of <code>clazz</code> using the given parameters.
-     * If no constructor for the given parameters can be found in
-     * <code>clazz</code> an exception is thrown.
+     * Creates a new instance of {@code clazz} using the first declared constructor whose
+     * parameters match the given arguments.
+     *
+     * <p>A {@code null} argument matches any parameter type; primitive parameters match the
+     * corresponding wrapper types. If {@code initArgs} is {@code null} or empty, the no-argument
+     * constructor is used.</p>
      *
      * @param <T>      object type
-     * @param clazz    class type
-     * @param initArgs constructor arguments
-     * @return an instance of clazz
-     * @throws RuntimeException instantiation failed
+     * @param clazz    the class to instantiate
+     * @param initArgs constructor arguments, or {@code null}
+     * @return a new instance of {@code clazz}
+     * @throws RuntimeException if no matching constructor is found or instantiation fails
      */
     public static <T> T newInstance(Class<T> clazz, Object[] initArgs) {
         if (initArgs == null || initArgs.length == 0) {

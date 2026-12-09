@@ -19,14 +19,14 @@
 package uk.co.brunella.qof.exception;
 
 /**
- * A validation exception. Thrown during the validation and generation process.
+ * Thrown if a query definition, a mapping or a mapping adapter registration is invalid.
  */
 public class ValidationException extends RuntimeException {
 
     private static final long serialVersionUID = 2211047030497359370L;
 
     /**
-     * Creates a ValidationException.
+     * Creates a {@code ValidationException}.
      *
      * @param message the error message
      */

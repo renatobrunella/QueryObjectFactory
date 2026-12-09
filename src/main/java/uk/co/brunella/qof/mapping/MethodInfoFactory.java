@@ -18,17 +18,16 @@
  */
 package uk.co.brunella.qof.mapping;
 
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
 import uk.co.brunella.qof.util.ReflectionUtils;
 
-import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
 
 public class MethodInfoFactory {
 
-    public static MethodInfo createMethodInfo(Method method) {
-        Signature signature = ReflectionUtils.getMethodSignature(method);
+    public static MethodInfo createMethodInfo(java.lang.reflect.Method method) {
+        Method signature = ReflectionUtils.getMethodSignature(method);
         int modifiers = method.getModifiers();
         MethodParameterInfo[] parameterInfos = createParameterInfos(method);
         MethodParameterInfo[] collectionParameterInfos = createCollectionParameterInfos(parameterInfos);
@@ -37,7 +36,7 @@ public class MethodInfoFactory {
         return new MethodInfoImpl(signature, modifiers, parameterInfos, collectionParameterInfos, returnInfo, method.toGenericString());
     }
 
-    private static MethodParameterInfo[] createParameterInfos(Method method) {
+    private static MethodParameterInfo[] createParameterInfos(java.lang.reflect.Method method) {
         Type[] genericTypes = method.getGenericParameterTypes();
         Parameter[] parameters = method.getParameters();
         Class<?>[] types = method.getParameterTypes();
@@ -77,7 +76,7 @@ public class MethodInfoFactory {
         return collectionParameterInfos;
     }
 
-    private static MethodReturnInfo createReturnInfos(Method method) {
+    private static MethodReturnInfo createReturnInfos(java.lang.reflect.Method method) {
         Class<?> type = method.getReturnType();
         Class<?> collectionType = ReflectionUtils.getCollectionType(method.getGenericReturnType());
         Class<?> collectionElementType;
@@ -92,14 +91,14 @@ public class MethodInfoFactory {
 
     protected static class MethodInfoImpl implements MethodInfo {
 
-        private Signature signature;
+        private Method signature;
         private int modifiers;
         private MethodParameterInfo[] parameterInfos;
         private MethodParameterInfo[] collectionParameterInfos;
         private MethodReturnInfo returnInfo;
         private String description;
 
-        MethodInfoImpl(Signature signature, int modifiers, MethodParameterInfo[] parameterInfos,
+        MethodInfoImpl(Method signature, int modifiers, MethodParameterInfo[] parameterInfos,
                        MethodParameterInfo[] collectionParameterInfos, MethodReturnInfo returnInfo, String description) {
             super();
             this.signature = signature;
@@ -110,7 +109,7 @@ public class MethodInfoFactory {
             this.description = description;
         }
 
-        public Signature getSignature() {
+        public Method getSignature() {
             return signature;
         }
 

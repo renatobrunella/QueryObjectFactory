@@ -1,21 +1,32 @@
-pipeline {
-    agent {
-        docker {
-            image 'maven:3.6.3-jdk-8'
-            args '-u root -v mavenVolume:/root/.m2 -v gpgKeyVolume:/root/.gnupg'
-            reuseNode true
-        }
+// Release artifacts are built with the minimum supported JDK (17), then the tests run on newer LTS JDKs.
+// Stages run sequentially because they share the workspace (and target/ directory).
+def mavenArgs = '-u root -v mavenVolume:/root/.m2 -v gpgKeyVolume:/root/.gnupg'
 
-    }
+pipeline {
+    agent any
     stages {
-        stage('build') {
+        stage('build (JDK 17)') {
+            agent { docker { image 'maven:3.9-eclipse-temurin-17'; args mavenArgs; reuseNode true } }
             steps {
-                sh 'mvn clean package'
+                sh 'mvn -B clean package'
             }
         }
-        stage('install') {
+        stage('test (JDK 21)') {
+            agent { docker { image 'maven:3.9-eclipse-temurin-21'; args mavenArgs; reuseNode true } }
             steps {
-                sh 'mvn install -DskipTests'
+                sh 'mvn -B clean test'
+            }
+        }
+        stage('test (JDK 25)') {
+            agent { docker { image 'maven:3.9-eclipse-temurin-25'; args mavenArgs; reuseNode true } }
+            steps {
+                sh 'mvn -B clean test'
+            }
+        }
+        stage('install (JDK 17)') {
+            agent { docker { image 'maven:3.9-eclipse-temurin-17'; args mavenArgs; reuseNode true } }
+            steps {
+                sh 'mvn -B clean install -DskipTests'
             }
         }
 //        stage('sign') {

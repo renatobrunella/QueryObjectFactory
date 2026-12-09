@@ -18,7 +18,7 @@
  */
 
 /**
- * Provides classes, interfaces for database specific SQL syntax.
+ * Provides interfaces and classes for database specific SQL syntax.
  *
  * @since 1.0.0
  */

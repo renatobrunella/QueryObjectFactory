@@ -19,12 +19,12 @@
 package uk.co.brunella.qof.adapter;
 
 /**
- * Registers common adapters in package <code>uk.co.brunella.qof.adapter</code> with <code>QueryObjectFactory</code>.
+ * Registers the common adapters of package {@code uk.co.brunella.qof.adapter} with {@code QueryObjectFactory}.
  */
 public class CommonAdapterRegistrar {
 
     /**
-     * Register common adapters.
+     * Registers the common adapters globally: "blob", "clob", "enum" and "yesno".
      *
      * @see BlobAdapter#register()
      * @see ClobAdapter#register()

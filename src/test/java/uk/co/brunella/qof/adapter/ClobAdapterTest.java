@@ -1,7 +1,7 @@
 package uk.co.brunella.qof.adapter;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import uk.co.brunella.qof.BaseQuery;
 import uk.co.brunella.qof.Call;
 import uk.co.brunella.qof.Query;
@@ -16,7 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ClobAdapterTest {
 
@@ -24,7 +24,7 @@ public class ClobAdapterTest {
     private SelectQueries selectQueries;
     private List<String> log;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         selectQueries = QueryObjectFactory.createQueryObject(SelectQueries.class);
         connection = MockConnectionFactory.getConnection();

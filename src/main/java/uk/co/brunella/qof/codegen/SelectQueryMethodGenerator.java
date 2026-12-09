@@ -18,10 +18,7 @@
  */
 package uk.co.brunella.qof.codegen;
 
-import net.sf.cglib.core.Block;
-import net.sf.cglib.core.CodeEmitter;
-import net.sf.cglib.core.Local;
-import net.sf.cglib.core.Signature;
+import org.objectweb.asm.commons.Method;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.Type;
 import uk.co.brunella.qof.ParameterReplacer;
@@ -40,11 +37,11 @@ import java.util.Set;
 import static uk.co.brunella.qof.codegen.Constants.*;
 
 /**
- * Internal - SelectQueryMethodGenerator is the main generator class for select query methods.
+ * Internal - generates the implementation of select query methods.
  */
 public class SelectQueryMethodGenerator {
 
-    public static void addSelectQueryBody(CodeEmitter co, QueryObjectGenerator generator, Mapper mapper) {
+    public static void addSelectQueryBody(MethodGenerator co, QueryObjectGenerator generator, Mapper mapper) {
         if (mapper.getResults() == null || mapper.getResults().size() == 0) {
             throw new ValidationException("No result mappers defined");
         }
@@ -61,72 +58,72 @@ public class SelectQueryMethodGenerator {
         }
     }
 
-    private static void addSelectQueryBodyNoCollection(CodeEmitter co, QueryObjectGenerator generator, Mapper mapper) {
-        Local localConnection = co.make_local(TYPE_Connection);
-        Local localPreparedStatement = co.make_local(TYPE_PreparedStatement);
-        Local localResultSet = co.make_local(TYPE_ResultSet);
-        Local localException = co.make_local(TYPE_Throwable);
+    private static void addSelectQueryBodyNoCollection(MethodGenerator co, QueryObjectGenerator generator, Mapper mapper) {
+        Local localConnection = co.makeLocal("connection", TYPE_Connection);
+        Local localPreparedStatement = co.makeLocal("preparedStatement", TYPE_PreparedStatement);
+        Local localResultSet = co.makeLocal("resultSet", TYPE_ResultSet);
+        Local localException = co.makeLocal("exception", TYPE_Throwable);
 
         // ResultSet rs = null;
-        co.aconst_null();
-        co.store_local(localResultSet);
+        co.aconstNull();
+        co.storeLocal(localResultSet);
 
         // connection = getConnection();
         EmitUtils.emitGetConnection(co, generator, localConnection);
 
         // try {
-        Block tryBlockConnection = co.begin_block();
+        Block tryBlockConnection = co.beginBlock();
 
         // ps = connection.prepareStatement(sql);
-        co.load_local(localConnection);
+        co.loadLocal(localConnection);
         co.push(mapper.getSql());
-        co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-        co.store_local(localPreparedStatement);
+        co.invokeInterface(TYPE_Connection, SIG_prepareStatement);
+        co.storeLocal(localPreparedStatement);
 
         // try {
-        Block tryBlockStatement = co.begin_block();
+        Block tryBlockStatement = co.beginBlock();
 
         // set fetch size to two as we do not expect more than one row
         // ps.setFetchSize(2);
-        co.load_local(localPreparedStatement);
+        co.loadLocal(localPreparedStatement);
         co.push(2);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_setFetchSize);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_setFetchSize);
 
         ParameterMappingGenerator pmg = new ParameterMappingGenerator(co, localPreparedStatement, null, null, null);
         mapper.acceptParameterMappers(pmg);
 
         // ps.executeQuery();
-        co.load_local(localPreparedStatement);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_executeQuery);
-        co.store_local(localResultSet);
+        co.loadLocal(localPreparedStatement);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_executeQuery);
+        co.storeLocal(localResultSet);
 
         // try {
-        Block tryBlockResultSet = co.begin_block();
+        Block tryBlockResultSet = co.beginBlock();
 
         Class<?> returnType = mapper.getMethod().getReturnInfo().getType();
 
         Label labelThrowNoResult = null;
-        Label labelThrowMoreThanOneResult = co.make_label();
-        Label labelFinally = co.make_label();
+        Label labelThrowMoreThanOneResult = co.newLabel();
+        Label labelFinally = co.newLabel();
 
         if (returnType.isPrimitive()) {
-            labelThrowNoResult = co.make_label();
+            labelThrowNoResult = co.newLabel();
         }
 
         Local localResult;
 
-        localResult = co.make_local(Type.getType(returnType));
+        localResult = co.makeLocal("result", Type.getType(returnType));
         if (!returnType.isPrimitive()) {
-            co.aconst_null();
-            co.store_local(localResult);
+            co.aconstNull();
+            co.storeLocal(localResult);
         }
         // if (rs.next()) {
-        co.load_local(localResultSet);
-        co.invoke_interface(TYPE_ResultSet, SIG_next);
+        co.loadLocal(localResultSet);
+        co.invokeInterface(TYPE_ResultSet, SIG_next);
         if (returnType.isPrimitive()) {
-            co.if_jump(CodeEmitter.EQ, labelThrowNoResult);
+            co.ifZCmp(MethodGenerator.EQ, labelThrowNoResult);
         } else {
-            co.if_jump(CodeEmitter.EQ, labelFinally);
+            co.ifZCmp(MethodGenerator.EQ, labelFinally);
         }
 
         if (!(mapper.getResults().size() == 1 && mapper.getResults().get(0).usesAtomic())) {
@@ -138,19 +135,19 @@ public class SelectQueryMethodGenerator {
         mapper.acceptResultMappers(rmp);
 
         // if (rs.next()) {
-        co.load_local(localResultSet);
-        co.invoke_interface(TYPE_ResultSet, SIG_next);
-        co.if_jump(CodeEmitter.NE, labelThrowMoreThanOneResult);
+        co.loadLocal(localResultSet);
+        co.invokeInterface(TYPE_ResultSet, SIG_next);
+        co.ifZCmp(MethodGenerator.NE, labelThrowMoreThanOneResult);
         co.goTo(labelFinally);
 
         co.mark(labelThrowMoreThanOneResult);
         // throw new SQLException("More than one result in result set");
-        co.throw_exception(TYPE_SQLException, EXCEPTION_MORE_THAN_ONE_RESULT);
+        co.throwException(TYPE_SQLException, EXCEPTION_MORE_THAN_ONE_RESULT);
 
         if (returnType.isPrimitive()) {
             // throw new SQLException("Empty result set returned");
             co.mark(labelThrowNoResult);
-            co.throw_exception(TYPE_SQLException, EXCEPTION_EMPTY_RESULT);
+            co.throwException(TYPE_SQLException, EXCEPTION_EMPTY_RESULT);
         }
 
         // finally blocks
@@ -166,42 +163,42 @@ public class SelectQueryMethodGenerator {
         EmitUtils.emitUngetConnection(co, generator, localConnection);
 
         // return result
-        co.load_local(localResult);
-        co.return_value();
+        co.loadLocal(localResult);
+        co.returnValue();
         // }
 
         // exception handlers
         EmitUtils.emitCatchException(co, tryBlockResultSet, null);
-        Block tryBlockResultSet2 = co.begin_block();
-        Block tryBlockStatement2 = co.begin_block();
-        co.store_local(localException);
+        Block tryBlockResultSet2 = co.beginBlock();
+        Block tryBlockStatement2 = co.beginBlock();
+        co.storeLocal(localException);
         EmitUtils.emitClose(co, localResultSet);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
         tryBlockResultSet2.end();
 
         EmitUtils.emitCatchException(co, tryBlockStatement, null);
         EmitUtils.emitCatchException(co, tryBlockResultSet2, null);
-        co.store_local(localException);
+        co.storeLocal(localException);
         EmitUtils.emitClose(co, localPreparedStatement);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
         tryBlockStatement2.end();
 
         EmitUtils.emitCatchException(co, tryBlockConnection, null);
         EmitUtils.emitCatchException(co, tryBlockStatement2, null);
-        co.store_local(localException);
+        co.storeLocal(localException);
         EmitUtils.emitUngetConnection(co, generator, localConnection);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
     }
 
-    private static void addSelectQueryBodyWithCollection(CodeEmitter co, QueryObjectGenerator generator, Mapper mapper) {
-        Local localConnection = co.make_local(TYPE_Connection);
-        Local localPreparedStatement = co.make_local(TYPE_PreparedStatement);
-        Local localResultSet = co.make_local(TYPE_ResultSet);
-        Local localResultCollection = co.make_local(TYPE_Collection);
-        Local localException = co.make_local(TYPE_Throwable);
+    private static void addSelectQueryBodyWithCollection(MethodGenerator co, QueryObjectGenerator generator, Mapper mapper) {
+        Local localConnection = co.makeLocal("connection", TYPE_Connection);
+        Local localPreparedStatement = co.makeLocal("preparedStatement", TYPE_PreparedStatement);
+        Local localResultSet = co.makeLocal("resultSet", TYPE_ResultSet);
+        Local localResultCollection = co.makeLocal("resultCollection", TYPE_Collection);
+        Local localException = co.makeLocal("exception", TYPE_Throwable);
         Local localMapKey;
         boolean usesMap = false;
         Block tryBlockConnection;
@@ -216,12 +213,12 @@ public class SelectQueryMethodGenerator {
         if (resultMapKeyType == null) {
             localMapKey = null;
         } else {
-            localMapKey = co.make_local(Type.getType(resultMapKeyType));
+            localMapKey = co.makeLocal("mapKey", Type.getType(resultMapKeyType));
         }
 
         // ResultSet rs = null;
-        co.aconst_null();
-        co.store_local(localResultSet);
+        co.aconstNull();
+        co.storeLocal(localResultSet);
         // list = new ArrayList();
         Type collectionType;
         // is there a user specified collection class?
@@ -243,249 +240,249 @@ public class SelectQueryMethodGenerator {
                 throw new ValidationException("Collection type " + resultCollectionType + " is not allowed");
             }
         }
-        co.new_instance(collectionType);
+        co.newInstance(collectionType);
         co.dup();
         if (collectionInitialCapacity == 0) {
-            co.invoke_constructor(collectionType);
+            co.invokeConstructor(collectionType);
         } else {
             co.push(collectionInitialCapacity);
-            co.invoke_constructor(collectionType, SIG_Constructor_int);
+            co.invokeConstructor(collectionType, SIG_Constructor_int);
         }
-        co.store_local(localResultCollection);
+        co.storeLocal(localResultCollection);
 
         Local localParameterIndexOffset = null;
         if (mapper.usesArray() ||
                 (implementPaging && sqlDialect.limitParametersBeforeQueryParameters())) {
-            localParameterIndexOffset = co.make_local(TYPE_int);
+            localParameterIndexOffset = co.makeLocal("parameterIndexOffset", TYPE_int);
         }
         if (mapper.usesArray()) {
             co.push(0);
-            co.store_local(localParameterIndexOffset);
+            co.storeLocal(localParameterIndexOffset);
         }
 
+        Local localPagingMode = null;
+        Local localEffectiveMaxResults = null;
         if (implementPaging) {
+            // pagingMode = firstResult != 0 ? PAGING_LIMIT_OFFSET : (maxResults != 0 ? PAGING_LIMIT : PAGING_NONE);
+            localPagingMode = co.makeLocal("pagingMode", TYPE_int);
+            Label labelNoFirstResult = co.newLabel();
+            Label labelNoMaxResults = co.newLabel();
+            Label labelStoreMode = co.newLabel();
+            co.loadThis();
+            co.getField(FIELD_NAME_FIRST_RESULT);
+            co.ifZCmp(MethodGenerator.EQ, labelNoFirstResult);
+            co.push(PAGING_LIMIT_OFFSET);
+            co.goTo(labelStoreMode);
+            co.mark(labelNoFirstResult);
+            co.loadThis();
+            co.getField(FIELD_NAME_MAX_RESULTS);
+            co.ifZCmp(MethodGenerator.EQ, labelNoMaxResults);
+            co.push(PAGING_LIMIT);
+            co.goTo(labelStoreMode);
+            co.mark(labelNoMaxResults);
+            co.push(PAGING_NONE);
+            co.mark(labelStoreMode);
+            co.storeLocal(localPagingMode);
+
+            // maxResults 0 with an offset means no limit: int effectiveMaxResults = maxResults != 0 ? maxResults
+            // : Integer.MAX_VALUE - firstResult (subtracting the offset avoids an overflow for limitAddOffset)
+            localEffectiveMaxResults = co.makeLocal("effectiveMaxResults", TYPE_int);
+            Label labelMaxResultsSet = co.newLabel();
+            Label labelMaxResultsZero = co.newLabel();
+            co.loadThis();
+            co.getField(FIELD_NAME_MAX_RESULTS);
+            co.ifZCmp(MethodGenerator.EQ, labelMaxResultsZero);
+            co.loadThis();
+            co.getField(FIELD_NAME_MAX_RESULTS);
+            co.storeLocal(localEffectiveMaxResults);
+            co.goTo(labelMaxResultsSet);
+            co.mark(labelMaxResultsZero);
+            co.push(Integer.MAX_VALUE);
+            co.loadThis();
+            co.getField(FIELD_NAME_FIRST_RESULT);
+            co.math(MethodGenerator.SUB, TYPE_int);
+            co.storeLocal(localEffectiveMaxResults);
+            co.mark(labelMaxResultsSet);
+        }
+
+        // connection = getConnection();
+        EmitUtils.emitGetConnection(co, generator, localConnection);
+
+        // try {
+        tryBlockConnection = co.beginBlock();
+
+        if (implementPaging) {
+            // ps = connection.prepareStatement(sql for paging mode);
             String sql = mapper.getSql();
-
-            Label label1 = co.make_label();
-            Label label2 = co.make_label();
-            Label label3 = co.make_label();
-            co.load_this();
-            co.getfield(FIELD_NAME_FIRST_RESULT);
-            co.if_jump(CodeEmitter.NE, label1);
-            co.load_this();
-            co.getfield(FIELD_NAME_MAX_RESULTS);
-            co.if_jump(CodeEmitter.NE, label1);
-
-            // connection = getConnection();
-            EmitUtils.emitGetConnection(co, generator, localConnection);
-
+            Label labelLimit = co.newLabel();
+            Label labelLimitOffset = co.newLabel();
+            Label labelPrepared = co.newLabel();
+            emitJumpOnPagingMode(co, localPagingMode, labelLimit, labelLimitOffset);
+            emitPrepareStatement(co, mapper, localConnection, localPreparedStatement, sql);
+            co.goTo(labelPrepared);
+            co.mark(labelLimit);
+            emitPrepareStatement(co, mapper, localConnection, localPreparedStatement, sqlDialect.getLimitString(sql, false));
+            co.goTo(labelPrepared);
+            co.mark(labelLimitOffset);
+            emitPrepareStatement(co, mapper, localConnection, localPreparedStatement, sqlDialect.getLimitString(sql, true));
+            co.mark(labelPrepared);
+        } else {
             // ps = connection.prepareStatement(sql);
-            co.load_local(localConnection);
-            pushSql(co, mapper, sql);
-            co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-            co.store_local(localPreparedStatement);
+            emitPrepareStatement(co, mapper, localConnection, localPreparedStatement, mapper.getSql());
+        }
 
+        // try {
+        tryBlockStatement = co.beginBlock();
+
+        if (implementPaging) {
+            // set limit and offset parameters
+            Label labelLimit = co.newLabel();
+            Label labelLimitOffset = co.newLabel();
+            Label labelParametersSet = co.newLabel();
+            emitJumpOnPagingMode(co, localPagingMode, labelLimit, labelLimitOffset);
             if (sqlDialect.limitParametersBeforeQueryParameters()) {
                 co.push(0);
-                co.store_local(localParameterIndexOffset);
+                co.storeLocal(localParameterIndexOffset);
             }
+            co.goTo(labelParametersSet);
 
-            co.goTo(label2);
-
-            co.mark(label1);
-            co.load_this();
-            co.getfield(FIELD_NAME_FIRST_RESULT);
-            co.if_jump(CodeEmitter.NE, label3);
-
-            EmitUtils.emitGetConnection(co, generator, localConnection);
-
-            // try {
-            tryBlockConnection = co.begin_block();
-
-            co.load_local(localConnection);
-            //co.push(sqlDialect.getLimitString(sql, false));
-            pushSql(co, mapper, sqlDialect.getLimitString(sql, false));
-            co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-            co.store_local(localPreparedStatement);
-
-            // try {
-            tryBlockStatement = co.begin_block();
+            co.mark(labelLimit);
 
             if (sqlDialect.limitParametersBeforeQueryParameters()) {
                 co.push(1);
-                co.store_local(localParameterIndexOffset);
+                co.storeLocal(localParameterIndexOffset);
 
-                co.load_local(localPreparedStatement);
+                co.loadLocal(localPreparedStatement);
                 co.push(1);
-                co.load_this();
-                co.getfield(FIELD_NAME_MAX_RESULTS);
-                co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                co.loadLocal(localEffectiveMaxResults);
+                co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
 
             } else {
-                co.load_local(localPreparedStatement);
+                co.loadLocal(localPreparedStatement);
                 co.push(1 + mapper.getMaxParameterSqlIndex());
-                co.load_this();
-                co.getfield(FIELD_NAME_MAX_RESULTS);
-                co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                co.loadLocal(localEffectiveMaxResults);
+                co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
             }
-            co.goTo(label2);
+            co.goTo(labelParametersSet);
 
-            co.mark(label3);
-
-            EmitUtils.emitGetConnection(co, generator, localConnection);
-
-            // try {
-            tryBlockConnection = co.begin_block();
-
-            co.load_local(localConnection);
-
-            pushSql(co, mapper, sqlDialect.getLimitString(sql, true));
-            co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-            co.store_local(localPreparedStatement);
-
-            // try {
-            tryBlockStatement = co.begin_block();
-
+            co.mark(labelLimitOffset);
 
             if (sqlDialect.limitParametersBeforeQueryParameters()) {
                 co.push(2);
-                co.store_local(localParameterIndexOffset);
+                co.storeLocal(localParameterIndexOffset);
 
                 if (sqlDialect.limitOffsetFirst()) {
-                    co.load_local(localPreparedStatement);
+                    co.loadLocal(localPreparedStatement);
                     co.push(1);
-                    co.load_this();
-                    co.getfield(FIELD_NAME_FIRST_RESULT);
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.loadThis();
+                    co.getField(FIELD_NAME_FIRST_RESULT);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
 
-                    co.load_local(localPreparedStatement);
+                    co.loadLocal(localPreparedStatement);
                     co.push(2);
                     if (sqlDialect.limitAddOffset()) {
-                        co.load_this();
-                        co.getfield(FIELD_NAME_FIRST_RESULT);
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
-                        co.math(CodeEmitter.ADD, TYPE_int);
+                        co.loadThis();
+                        co.getField(FIELD_NAME_FIRST_RESULT);
+                        co.loadLocal(localEffectiveMaxResults);
+                        co.math(MethodGenerator.ADD, TYPE_int);
                     } else {
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
+                        co.loadLocal(localEffectiveMaxResults);
                     }
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
                 } else {
-                    co.load_local(localPreparedStatement);
+                    co.loadLocal(localPreparedStatement);
                     co.push(1);
                     if (sqlDialect.limitAddOffset()) {
-                        co.load_this();
-                        co.getfield(FIELD_NAME_FIRST_RESULT);
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
-                        co.math(CodeEmitter.ADD, TYPE_int);
+                        co.loadThis();
+                        co.getField(FIELD_NAME_FIRST_RESULT);
+                        co.loadLocal(localEffectiveMaxResults);
+                        co.math(MethodGenerator.ADD, TYPE_int);
                     } else {
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
+                        co.loadLocal(localEffectiveMaxResults);
                     }
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
 
-                    co.load_local(localPreparedStatement);
+                    co.loadLocal(localPreparedStatement);
                     co.push(2);
-                    co.load_this();
-                    co.getfield(FIELD_NAME_FIRST_RESULT);
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.loadThis();
+                    co.getField(FIELD_NAME_FIRST_RESULT);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
                 }
             } else {
                 if (sqlDialect.limitOffsetFirst()) {
-                    co.load_local(localPreparedStatement);
+                    co.loadLocal(localPreparedStatement);
                     co.push(1 + mapper.getMaxParameterSqlIndex());
-                    co.load_this();
-                    co.getfield(FIELD_NAME_FIRST_RESULT);
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.loadThis();
+                    co.getField(FIELD_NAME_FIRST_RESULT);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
 
                     if (sqlDialect.limitAddOffset()) {
-                        co.load_local(localPreparedStatement);
+                        co.loadLocal(localPreparedStatement);
                         co.push(2 + mapper.getMaxParameterSqlIndex());
-                        co.load_this();
-                        co.getfield(FIELD_NAME_FIRST_RESULT);
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
-                        co.math(CodeEmitter.ADD, TYPE_int);
+                        co.loadThis();
+                        co.getField(FIELD_NAME_FIRST_RESULT);
+                        co.loadLocal(localEffectiveMaxResults);
+                        co.math(MethodGenerator.ADD, TYPE_int);
                     } else {
-                        co.load_local(localPreparedStatement);
+                        co.loadLocal(localPreparedStatement);
                         co.push(2 + mapper.getMaxParameterSqlIndex());
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
+                        co.loadLocal(localEffectiveMaxResults);
                     }
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
                 } else {
                     if (sqlDialect.limitAddOffset()) {
-                        co.load_local(localPreparedStatement);
+                        co.loadLocal(localPreparedStatement);
                         co.push(1 + mapper.getMaxParameterSqlIndex());
-                        co.load_this();
-                        co.getfield(FIELD_NAME_FIRST_RESULT);
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
-                        co.math(CodeEmitter.ADD, TYPE_int);
+                        co.loadThis();
+                        co.getField(FIELD_NAME_FIRST_RESULT);
+                        co.loadLocal(localEffectiveMaxResults);
+                        co.math(MethodGenerator.ADD, TYPE_int);
                     } else {
-                        co.load_local(localPreparedStatement);
+                        co.loadLocal(localPreparedStatement);
                         co.push(1 + mapper.getMaxParameterSqlIndex());
-                        co.load_this();
-                        co.getfield(FIELD_NAME_MAX_RESULTS);
+                        co.loadLocal(localEffectiveMaxResults);
                     }
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
 
-                    co.load_local(localPreparedStatement);
+                    co.loadLocal(localPreparedStatement);
                     co.push(2 + mapper.getMaxParameterSqlIndex());
-                    co.load_this();
-                    co.getfield(FIELD_NAME_FIRST_RESULT);
-                    co.invoke_interface(TYPE_PreparedStatement, SIG_setInt);
+                    co.loadThis();
+                    co.getField(FIELD_NAME_FIRST_RESULT);
+                    co.invokeInterface(TYPE_PreparedStatement, SIG_setInt);
                 }
             }
 
-            co.mark(label2);
+            co.mark(labelParametersSet);
 
             // reset firstResult, maxResults
 
             // firstResult = 0;
-            co.load_this();
+            co.loadThis();
             co.push(0);
-            co.putfield(FIELD_NAME_FIRST_RESULT);
+            co.putField(FIELD_NAME_FIRST_RESULT);
             // maxResults = 0;
-            co.load_this();
+            co.loadThis();
             co.push(0);
-            co.putfield(FIELD_NAME_MAX_RESULTS);
-
-        } else {
-            EmitUtils.emitGetConnection(co, generator, localConnection);
-
-            // try {
-            tryBlockConnection = co.begin_block();
-
-            // ps = connection.prepareStatement(sql);
-            co.load_local(localConnection);
-            pushSql(co, mapper, mapper.getSql());
-            co.invoke_interface(TYPE_Connection, SIG_prepareStatement);
-            co.store_local(localPreparedStatement);
-
-            // try {
-            tryBlockStatement = co.begin_block();
+            co.putField(FIELD_NAME_MAX_RESULTS);
         }
 
         // ps.setFetchSize(fetchSize);
-        co.load_local(localPreparedStatement);
-        co.load_this();
+        co.loadLocal(localPreparedStatement);
+        co.loadThis();
         generator.emitGetField(co, FIELD_NAME_FETCH_SIZE);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_setFetchSize);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_setFetchSize);
 
         ParameterMappingGenerator pmg = new ParameterMappingGenerator(co, localPreparedStatement,
                 null, null, localParameterIndexOffset);
         mapper.acceptParameterMappers(pmg);
 
         // ps.executeQuery();
-        co.load_local(localPreparedStatement);
-        co.invoke_interface(TYPE_PreparedStatement, SIG_executeQuery);
-        co.store_local(localResultSet);
+        co.loadLocal(localPreparedStatement);
+        co.invokeInterface(TYPE_PreparedStatement, SIG_executeQuery);
+        co.storeLocal(localResultSet);
 
         // try {
-        tryBlockResultSet = co.begin_block();
+        tryBlockResultSet = co.beginBlock();
 
         ResultMapping resultMapping = null;
         for (ResultMapping rm : mapper.getResults()) {
@@ -495,16 +492,16 @@ public class SelectQueryMethodGenerator {
             }
         }
 
-        Label labelWhile = co.make_label();
-        Label labelFinally = co.make_label();
+        Label labelWhile = co.newLabel();
+        Label labelFinally = co.newLabel();
 
-        Local localResult = co.make_local(Type.getType(resultMapping.getBeanType() != null ? resultMapping
+        Local localResult = co.makeLocal("result", Type.getType(resultMapping.getBeanType() != null ? resultMapping
                 .getBeanType() : resultMapping.getType()));
         // while (rs.next()) {
         co.mark(labelWhile);
-        co.load_local(localResultSet);
-        co.invoke_interface(TYPE_ResultSet, SIG_next);
-        co.if_jump(CodeEmitter.EQ, labelFinally);
+        co.loadLocal(localResultSet);
+        co.invokeInterface(TYPE_ResultSet, SIG_next);
+        co.ifZCmp(MethodGenerator.EQ, labelFinally);
 
         if (!(mapper.getResults().size() == 1 && resultMapping.usesAtomic())
                 && !(usesMap && mapper.getResults().size() == 2 && resultMapping.usesAtomic())) {
@@ -516,16 +513,16 @@ public class SelectQueryMethodGenerator {
         mapper.acceptResultMappers(rmp);
 
         if (usesMap) {
-            co.load_local(localResultCollection);
-            co.load_local(localMapKey);
-            co.load_local(localResult);
-            co.invoke_interface(TYPE_Map, SIG_put);
+            co.loadLocal(localResultCollection);
+            co.loadLocal(localMapKey);
+            co.loadLocal(localResult);
+            co.invokeInterface(TYPE_Map, SIG_put);
             co.pop();
         } else {
             // add result
-            co.load_local(localResultCollection);
-            co.load_local(localResult);
-            co.invoke_interface(TYPE_Collection, SIG_add);
+            co.loadLocal(localResultCollection);
+            co.loadLocal(localResult);
+            co.invokeInterface(TYPE_Collection, SIG_add);
             co.pop();
         }
 
@@ -545,38 +542,62 @@ public class SelectQueryMethodGenerator {
         EmitUtils.emitUngetConnection(co, generator, localConnection);
 
         // return result
-        co.load_local(localResultCollection);
-        co.return_value();
+        co.loadLocal(localResultCollection);
+        co.returnValue();
         // }
 
         // exception handlers
         EmitUtils.emitCatchException(co, tryBlockResultSet, null);
-        Block tryBlockResultSet2 = co.begin_block();
-        Block tryBlockStatement2 = co.begin_block();
-        co.store_local(localException);
+        Block tryBlockResultSet2 = co.beginBlock();
+        Block tryBlockStatement2 = co.beginBlock();
+        co.storeLocal(localException);
         EmitUtils.emitClose(co, localResultSet);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
         tryBlockResultSet2.end();
 
         EmitUtils.emitCatchException(co, tryBlockStatement, null);
         EmitUtils.emitCatchException(co, tryBlockResultSet2, null);
-        co.store_local(localException);
+        co.storeLocal(localException);
         EmitUtils.emitClose(co, localPreparedStatement);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
         tryBlockStatement2.end();
 
         EmitUtils.emitCatchException(co, tryBlockConnection, null);
         EmitUtils.emitCatchException(co, tryBlockStatement2, null);
-        co.store_local(localException);
+        co.storeLocal(localException);
         EmitUtils.emitUngetConnection(co, generator, localConnection);
-        co.load_local(localException);
-        co.athrow();
+        co.loadLocal(localException);
+        co.throwException();
 
     }
 
-    private static void pushSql(CodeEmitter co, Mapper mapper, String sql) {
+    private static final int PAGING_NONE = 0;
+    private static final int PAGING_LIMIT = 1;
+    private static final int PAGING_LIMIT_OFFSET = 2;
+
+    /*
+     * Jumps to labelLimit or labelLimitOffset depending on the paging mode, falls through for PAGING_NONE.
+     */
+    private static void emitJumpOnPagingMode(MethodGenerator co, Local localPagingMode, Label labelLimit, Label labelLimitOffset) {
+        co.loadLocal(localPagingMode);
+        co.push(PAGING_LIMIT);
+        co.ifICmp(MethodGenerator.EQ, labelLimit);
+        co.loadLocal(localPagingMode);
+        co.push(PAGING_LIMIT_OFFSET);
+        co.ifICmp(MethodGenerator.EQ, labelLimitOffset);
+    }
+
+    private static void emitPrepareStatement(MethodGenerator co, Mapper mapper, Local localConnection,
+                                             Local localPreparedStatement, String sql) {
+        co.loadLocal(localConnection);
+        pushSql(co, mapper, sql);
+        co.invokeInterface(TYPE_Connection, SIG_prepareStatement);
+        co.storeLocal(localPreparedStatement);
+    }
+
+    private static void pushSql(MethodGenerator co, Mapper mapper, String sql) {
         if (mapper.usesArray()) {
             co.push(sql);
             List<ParameterMapping> mappings = mapper.getParameters();
@@ -584,15 +605,15 @@ public class SelectQueryMethodGenerator {
                 ParameterMapping mapping = mappings.get(i);
                 if (mapping.usesArray()) {
                     co.push(mapping.getSqlIndexes()[0]); // index
-                    co.load_arg(mapping.getIndex());
-                    co.arraylength(); // numArgs
+                    co.loadArg(mapping.getIndex());
+                    co.arrayLength(); // numArgs
                     if (mapping.getParameterSeparator() == null) {
                         co.push(",");
                     } else {
                         co.push(mapping.getParameterSeparator());
                     }
-                    co.invoke_static(Type.getType(ParameterReplacer.class),
-                            new Signature("replace", "(Ljava/lang/String;IILjava/lang/String;)Ljava/lang/String;"));
+                    co.invokeStatic(Type.getType(ParameterReplacer.class),
+                            new Method("replace", "(Ljava/lang/String;IILjava/lang/String;)Ljava/lang/String;"));
                 }
             }
         } else {
