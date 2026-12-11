@@ -1,6 +1,6 @@
 # Release Notes
 
-## 2.0.0 (unreleased)
+## 2.0.0 (2026-12-11)
 
 QOF 2.0.0 moves to Java 17 and replaces the unmaintained cglib library with ASM's
 `asm-commons`. It also fixes a connection leak in paged queries and class loader leaks,
