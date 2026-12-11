@@ -53,7 +53,8 @@ public class MethodInfoFactory {
                 collectionElementType = ReflectionUtils.getCollectionParameterizedType(genericTypes[i]);
             }
             Class<?> arrayElementType = ReflectionUtils.getArrayComponentType(genericTypes[i]);
-            parameterInfos[i] = new MethodParameterInfoImpl(i, name, type, collectionType, collectionElementType, arrayElementType);
+            parameterInfos[i] = new MethodParameterInfoImpl(i, name, parameters[i].isNamePresent(), type,
+                    collectionType, collectionElementType, arrayElementType);
         }
 
         return parameterInfos;
@@ -142,16 +143,18 @@ public class MethodInfoFactory {
 
         private int index;
         private String name;
+        private boolean namePresent;
         private Class<?> type;
         private Class<?> collectionType;
         private Class<?> collectionElementType;
         private Class<?> arrayElementType;
 
-        MethodParameterInfoImpl(int index, String name, Class<?> type, Class<?> collectionType, Class<?> collectionElementType,
-                                Class<?> arrayElementType) {
+        MethodParameterInfoImpl(int index, String name, boolean namePresent, Class<?> type, Class<?> collectionType,
+                                Class<?> collectionElementType, Class<?> arrayElementType) {
             super();
             this.index = index;
             this.name = name;
+            this.namePresent = namePresent;
             this.type = type;
             this.collectionType = collectionType;
             this.collectionElementType = collectionElementType;
@@ -164,6 +167,11 @@ public class MethodInfoFactory {
 
         public String getName() {
             return name;
+        }
+
+        @Override
+        public boolean isNamePresent() {
+            return namePresent;
         }
 
         public Class<?> getType() {

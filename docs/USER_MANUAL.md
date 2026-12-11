@@ -45,6 +45,21 @@ class path.
 </dependency>
 ```
 
+Compile your query definitions with the javac option `-parameters`, so that SQL can refer to
+method parameters by name (see [Names or positions](#names-or-positions)):
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <parameters>true</parameters>
+    </configuration>
+</plugin>
+```
+
+In Gradle: `tasks.withType(JavaCompile) { options.compilerArgs << '-parameters' }`.
+
 On the module path, the module name is `uk.co.brunella.qof`:
 
 ```java
@@ -69,10 +84,10 @@ public class Person {
 
 public interface PersonQueries extends BaseQuery {
 
-    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%1}")
+    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%id}")
     Person getPerson(int id) throws SQLException;
 
-    @Insert(sql = "insert into person (id, name) values ({%1.id}, {%1.name})")
+    @Insert(sql = "insert into person (id, name) values ({%person.id}, {%person.name})")
     void insertPerson(Person person) throws SQLException;
 }
 
@@ -99,7 +114,7 @@ declare `throws SQLException`.
 
 ```java
 public interface PersonQueries extends BaseQuery {
-    @Query(sql = "select name {%%} from person where id = {%1}")
+    @Query(sql = "select name {%%} from person where id = {%id}")
     String getName(int id) throws SQLException;
 }
 ```
@@ -112,7 +127,7 @@ An abstract class can mix generated methods with your own code. Annotated method
 ```java
 public abstract class PersonDao implements BaseQuery {
 
-    @Query(sql = "select name {%%} from person where id = {%1}")
+    @Query(sql = "select name {%%} from person where id = {%id}")
     protected abstract String selectName(int id) throws SQLException;
 
     public String getDisplayName(int id) throws SQLException {
@@ -200,7 +215,7 @@ statement to JDBC:
 - A result definition is removed (for callable statements, it becomes a `?`).
 
 ```
-select id {%%.id}, name {%%.name} from person where id = {%1}
+select id {%%.id}, name {%%.name} from person where id = {%id}
 ```
 
 is executed as
@@ -213,12 +228,34 @@ select id, name from person where id = ?
 
 | Form | Meaning |
 |------|---------|
+| `{%name}` | Method parameter called `name`. |
 | `{%1}` | Method parameter 1 (parameters are numbered from 1). |
-| `{%name}` | Method parameter called `name`. Requires the query definition to be compiled with `javac -parameters`. |
-| `{%1.field}` | Property `field` of the bean passed as parameter 1, read with `getField()`. |
-| `{%1.a.b.c}` | Nested properties, up to 5 levels: `getA().getB().getC()`. |
-| `{type%1}` | Explicit mapping type, for example `{string%1}` or `{yesno%1}`. |
-| `{%1#sep#}` | Separator for array parameters (see [In lists](#arrays-in-lists)). The default is `,`. |
+| `{%person.field}` | Property `field` of the bean parameter `person`, read with `getField()`. |
+| `{%person.a.b.c}` | Nested properties, up to 5 levels: `getA().getB().getC()`. |
+| `{type%name}` | Explicit mapping type, for example `{string%name}` or `{yesno%active}`. |
+| `{%names#sep#}` | Separator for array parameters (see [In lists](#arrays-in-lists)). The default is `,`. |
+
+Wherever a parameter name can be used, a position works too: `{%1.field}`, `{string%2}`, and so on.
+
+#### Names or positions
+
+Parameter names make the SQL easier to read, and they don't break when parameters are
+reordered. They require the query definition to be compiled with `-parameters` (see
+[Maven](#maven)); otherwise Java doesn't keep the names. Without `-parameters`, creating the query
+object fails with a `ValidationException` that says so. Use positions (`{%1}`) for code you can't
+compile with `-parameters`. You can mix both styles, even within one statement.
+
+```java
+@Query(sql = "select id {%%.id}, name {%%.name} from person where city = {%city} and age >= {%minAge}")
+List<Person> find(String city, int minAge) throws SQLException;
+
+// the same with positions
+@Query(sql = "select id {%%.id}, name {%%.name} from person where city = {%1} and age >= {%2}")
+List<Person> find(String city, int minAge) throws SQLException;
+```
+
+A misspelled name is reported when the query object is created, together with the method's
+parameter names.
 
 ### Result definitions
 
@@ -254,7 +291,7 @@ ambiguous (for example a constructor parameter), or to use a custom adapter.
 | `timestamp` | `java.util.Date` as SQL `TIMESTAMP` |
 
 All three date types handle `java.util.Date`, so always name the one you want:
-`{timestamp%1}`, `{date%%.birthday}`.
+`{timestamp%since}`, `{date%%.birthday}`.
 
 Custom and optional adapters add more type names (see [Mapping adapters](#11-mapping-adapters)).
 
@@ -265,7 +302,7 @@ and last name. Append `@part` (numbered from 1) to each definition. The adapter 
 parts together.
 
 ```
-insert into person (id, first_name, last_name) values ({%1}, {name%2@1}, {name%2@2})
+insert into person (id, first_name, last_name) values ({%id}, {name%fullName@1}, {name%fullName@2})
 ```
 
 If one statement has several partial definitions of the same type, add a group name in square
@@ -284,13 +321,13 @@ from product
 ### Simple values and beans
 
 ```java
-@Query(sql = "select name {%%} from person where id = {%1} and status = {%2}")
+@Query(sql = "select name {%%} from person where id = {%id} and status = {%status}")
 List<String> find(int id, String status) throws SQLException;
 
-@Update(sql = "update person set name = {%1.name} where id = {%1.id}")
+@Update(sql = "update person set name = {%person.name} where id = {%person.id}")
 int update(Person person) throws SQLException;
 
-@Query(sql = "select id {%%} from person where city = {%1.address.city}")
+@Query(sql = "select id {%%} from person where city = {%template.address.city}")
 List<Integer> findByCity(Person template) throws SQLException;
 ```
 
@@ -302,10 +339,10 @@ An array parameter expands to one placeholder per element. This is the way to wr
 clauses:
 
 ```java
-@Query(sql = "select name {%%} from person where id in ({%1})")
+@Query(sql = "select name {%%} from person where id in ({%ids})")
 List<String> findByIds(int[] ids) throws SQLException;
 
-@Query(sql = "select value {%%} from test where x in ({%1.id})")
+@Query(sql = "select value {%%} from test where x in ({%beans.id})")
 List<String> findByBeans(TestBean[] beans) throws SQLException;
 ```
 
@@ -315,7 +352,7 @@ To repeat a longer expression instead of a single placeholder, give a separator 
 characters:
 
 ```java
-@Query(sql = "select name {%%} from person where (name like {%1# or name like #})")
+@Query(sql = "select name {%%} from person where (name like {%patterns# or name like #})")
 List<String> findByPatterns(String[] patterns) throws SQLException;
 // ... where (name like ? or name like ? or name like ?)
 ```
@@ -326,10 +363,10 @@ A `List` or `Set` parameter on an insert, update, delete or call method runs the
 for each element. JDBC batches are used (see [Batch size](#9-fetch-size-and-batch-size)).
 
 ```java
-@Insert(sql = "insert into person (id, name) values ({%1.id}, {%1.name})")
+@Insert(sql = "insert into person (id, name) values ({%persons.id}, {%persons.name})")
 int[] insertPersons(List<Person> persons) throws SQLException;
 
-@Insert(sql = "insert into person (id, name) values ({%1}, {%2})")
+@Insert(sql = "insert into person (id, name) values ({%ids}, {%names})")
 void insertPersons(List<Integer> ids, List<String> names) throws SQLException;
 ```
 
@@ -337,7 +374,7 @@ If more than one parameter is a collection, the collections are iterated in para
 and collections can be combined: the array becomes an in list in each execution.
 
 ```java
-@Update(sql = "update test set value = {%1} where id in ({%2})")
+@Update(sql = "update test set value = {%values} where id in ({%ids})")
 void updateCollection(List<String> values, int[] ids) throws SQLException;
 ```
 
@@ -351,10 +388,10 @@ void updateCollection(List<String> values, int[] ids) throws SQLException;
 @Query(sql = "select count(*) {%%} from person")
 int count() throws SQLException;
 
-@Query(sql = "select name {%%} from person where id = {%1}")
+@Query(sql = "select name {%%} from person where id = {%id}")
 String getName(int id) throws SQLException;
 
-@Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%1}")
+@Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%id}")
 Person getPerson(int id) throws SQLException;
 ```
 
@@ -436,24 +473,24 @@ List<Person> listPersons() throws SQLException;
 
 ```java
 // function result
-@Call(sql = "{ {%%} = call number_of_persons({%1}) }")
+@Call(sql = "{ {%%} = call number_of_persons({%city}) }")
 int numberOfPersons(String city) throws SQLException;
 
 // procedure with input parameters only
-@Call(sql = "{ call archive_person({%1}) }")
+@Call(sql = "{ call archive_person({%id}) }")
 void archive(int id) throws SQLException;
 
 // output parameters mapped to a bean
-@Call(sql = "{ call get_person({%1}, {%%.name}, {%%.email}) }")
+@Call(sql = "{ call get_person({%id}, {%%.name}, {%%.email}) }")
 Person getPerson(int id) throws SQLException;
 
 // in/out parameter: parameter and result definition in one pair of braces
-@Call(sql = "{ call increment({%1,%%}) }")
+@Call(sql = "{ call increment({%value,%%}) }")
 int increment(int value) throws SQLException;
 ```
 
 An in/out definition is `{parameter definition,result definition}` or
-`{result definition,parameter definition}`, for example `{%1,%%}` or `{int %%.id,int %2}`.
+`{result definition,parameter definition}`, for example `{%value,%%}` or `{int %%.id,int %id}`.
 
 ---
 
@@ -500,7 +537,7 @@ public abstract class PersonDao implements BaseQuery {
         }
     }
 
-    @Query(sql = "select name {%%} from person where id = {%1}")
+    @Query(sql = "select name {%%} from person where id = {%id}")
     public abstract String getName(int id) throws SQLException;
 }
 ```
@@ -621,7 +658,7 @@ public interface ProductQueries extends BaseQuery {
     @Query(sql = "select id {%%.id}, active {yesno%%.active}, color {enum%%.color} from product")
     List<Product> listProducts() throws SQLException;
 
-    @Insert(sql = "insert into document (id, content) values ({%1}, {clob%2})")
+    @Insert(sql = "insert into document (id, content) values ({%id}, {clob%content})")
     void insertDocument(int id, String content) throws SQLException;
 }
 ```
@@ -794,7 +831,7 @@ current thread's session in the named context:
 ```java
 @UseSessionContext(name = "PERSON_CONTEXT")
 public interface PersonQueries extends BaseQuery {
-    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%1}")
+    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%id}")
     Person getPerson(int id) throws SQLException;
 }
 ```
@@ -848,12 +885,12 @@ automatically. The query definition must also have `@UseSessionContext`.
 public interface PersonQueries extends BaseQuery {
 
     @UseDefaultSessionRunner
-    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%1}")
+    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%id}")
     Person getPerson(int id) throws SQLException;
 
     @UseDefaultSessionRunner(sessionPolicy = SessionPolicy.MUST_START_NEW_SESSION,
                              transactionManagementType = TransactionManagementType.BEAN)
-    @Update(sql = "update person set name = {%2} where id = {%1}")
+    @Update(sql = "update person set name = {%name} where id = {%id}")
     int rename(int id, String name) throws SQLException;
 }
 ```
@@ -927,7 +964,8 @@ required for parameter references by name (`{%name}`).
 | Error | Cause |
 |-------|-------|
 | `SqlParserException` when creating a query object | Invalid definition syntax in the SQL. |
-| `ValidationException` when creating a query object | A definition doesn't match the method, for example an unknown parameter, a missing setter or an unsupported return type. |
+| `ValidationException` when creating a query object | A definition doesn't match the method, for example an unknown parameter name, a missing setter or an unsupported return type. |
+| `ValidationException: … parameter names are not available …` | The SQL uses parameter names, but the query definition wasn't compiled with `-parameters`. |
 | `SQLException: Connection was not set` | A query method was called before `setConnection`. |
 | `RuntimeException: Not supported` when creating a query object | The query definition extends `Paging`, but no SQL dialect was set. |
 | `SQLException: Empty result set returned` | No row for a method with a primitive return type. Use the wrapper type to get `null`. |

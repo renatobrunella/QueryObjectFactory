@@ -151,6 +151,17 @@ module system blocks since Java 16. Generated classes are now defined as follows
 
 ### Improvements
 
+- **Parameter names.** SQL can refer to method parameters by name instead of position, for
+  example `{%id}` or `{%person.address.city}`, when the query definition is compiled with
+  `-parameters`. This worked for most names in 1.x, but is now complete and documented:
+  - Single-letter names (`{%a}`) and names containing `$` are accepted. They used to fail with
+    `SqlParserException`.
+  - If the class was compiled without `-parameters`, the error says so. A misspelled name is
+    reported with the method's parameter names. Before, both cases gave the same vague message.
+  - Names work everywhere positions do: bean properties, arrays and separators, collection
+    parameters, partial definitions, explicit types and in/out parameters of calls.
+  - The user manual and README now use names in their examples.
+
 - **`QueryObjectFactory.createQueryObjectFromSuperClass` is public.** It implements a query
   definition interface in a subclass of a class of your choice. It was package-private in 1.x,
   although `QueryObjectFactoryService` already offered it.

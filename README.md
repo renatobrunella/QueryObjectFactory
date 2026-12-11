@@ -7,13 +7,13 @@ interface, and at runtime QOF generates the bytecode for the implementation: the
 ```java
 public interface PersonQueries extends BaseQuery {
 
-    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%1}")
+    @Query(sql = "select id {%%.id}, name {%%.name} from person where id = {%id}")
     Person getPerson(int id) throws SQLException;
 
-    @Query(sql = "select id {%%.id}, name {%%.name} from person where name like {%1}")
+    @Query(sql = "select id {%%.id}, name {%%.name} from person where name like {%pattern}")
     List<Person> findPersons(String pattern) throws SQLException;
 
-    @Insert(sql = "insert into person (id, name) values ({%1.id}, {%1.name})")
+    @Insert(sql = "insert into person (id, name) values ({%persons.id}, {%persons.name})")
     int[] insertPersons(List<Person> persons) throws SQLException;
 }
 
@@ -28,6 +28,8 @@ Person person = queries.getPerson(42);
   `@Delete`, `@Call`).
 - Maps parameters and results to primitives, wrappers, strings, dates, JavaBeans (including
   nested properties), constructors and static factory methods.
+- Refer to method parameters by name (`{%id}`, `{%person.name}`) when compiling with
+  `-parameters`, or by position (`{%1}`).
 - Results as single values, `List`, `Set` or `Map`.
 - Array parameters expand to `in` lists; collection parameters run as JDBC batches.
 - Paging with database-specific SQL dialects (HSQLDB and Oracle included).
@@ -59,7 +61,8 @@ Person person = queries.getPerson(42);
 </dependency>
 ```
 
-The module name is `uk.co.brunella.qof`.
+The module name is `uk.co.brunella.qof`. To refer to parameters by name, compile your query
+definitions with `-parameters` (`<parameters>true</parameters>` in the `maven-compiler-plugin`).
 
 ## Building
 

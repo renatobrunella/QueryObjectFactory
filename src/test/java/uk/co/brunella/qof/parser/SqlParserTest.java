@@ -50,6 +50,34 @@ public class SqlParserTest {
     }
 
     @Test
+    public void testParsingNamedParameterVariants() {
+        String sql = "select * from test where a = {%a} and b = {string%$b} and c = {%c1.field.sub} "
+                + "and d1 = {name%d@1} and d2 = {name%d@2} and e like {%e# or e like #}";
+        SqlParser parser = new SqlParser(sql, false);
+        java.util.Map<String, ParameterDefinition> defs = new java.util.HashMap<>();
+        for (ParameterDefinition def : parser.getParameterDefinitions()) {
+            assertEquals(-1, def.getParameter());
+            defs.put(def.getParameterName(), def);
+        }
+        // the two partial definitions of d are combined into one
+        assertEquals(java.util.Set.of("a", "$b", "c1", "d", "e"), defs.keySet());
+        assertEquals("string", defs.get("$b").getType());
+        assertArrayEquals(new String[]{"field", "sub"}, defs.get("c1").getFields());
+        assertEquals("name", defs.get("d").getType());
+        assertArrayEquals(new int[]{4, 5}, defs.get("d").getIndexes());
+        assertEquals("  or e like  ", defs.get("e").getParameterSeparator());
+    }
+
+    @Test
+    public void testParsingNamedInOutParameter() {
+        SqlParser parser = new SqlParser("{ call increment({%value,%%}) }", true);
+        assertEquals("{  call increment( ? )  }", parser.getSql());
+        assertEquals(1, parser.getParameterDefinitions().length);
+        assertEquals("value", parser.getParameterDefinitions()[0].getParameterName());
+        assertEquals(1, parser.getResultDefinitions().length);
+    }
+
+    @Test
     public void testParsingOneNamedParameter() {
         String sql = "select * from test where name = {%name}";
         SqlParser parser = new SqlParser(sql, false);

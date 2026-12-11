@@ -31,4 +31,16 @@ public interface MethodParameterInfo {
     Class<?> getCollectionElementType();
 
     Class<?> getArrayElementType();
+
+    /**
+     * Returns whether the parameter name is the name declared in the source code.
+     * <p>
+     * Names are only available if the class was compiled with the javac option {@code -parameters};
+     * otherwise {@link #getName()} returns a synthetic name such as {@code arg0}.
+     *
+     * @return {@code true} if the declared name is available
+     */
+    default boolean isNamePresent() {
+        return true;
+    }
 }

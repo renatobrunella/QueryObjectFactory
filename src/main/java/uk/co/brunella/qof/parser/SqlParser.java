@@ -93,7 +93,7 @@ public class SqlParser {
     private static final Pattern RESULT_DEF_PATTERN =
             Pattern.compile("\\{([\\w\\-]+)?%%((\\d+)|\\*|\\.(\\w+))?(@\\d+)?(\\[[\\w]+])?}");
     private static final Pattern PARAMETER_DEF_PATTERN =
-            Pattern.compile("\\{([\\w\\-]+)?%(\\d+|[a-zA-Z_]\\w+)((\\.\\w+)(\\.\\w+)?(\\.\\w+)?(\\.\\w+)?(\\.\\w+)?)?(@\\d+)?(\\[[\\w]+])?(#.*#)?}");
+            Pattern.compile("\\{([\\w\\-]+)?%(\\d+|[a-zA-Z_$][\\w$]*)((\\.\\w+)(\\.\\w+)?(\\.\\w+)?(\\.\\w+)?(\\.\\w+)?)?(@\\d+)?(\\[[\\w]+])?(#.*#)?}");
     private List<ParameterDefinition> parameterDefs;
     private List<ResultDefinition> resultDefs;
     private List<Integer> openCurlyBrackets;

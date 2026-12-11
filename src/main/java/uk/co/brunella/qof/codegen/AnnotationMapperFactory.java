@@ -90,6 +90,32 @@ public final class AnnotationMapperFactory {
                         annotation.factoryClass(), annotation.factoryMethod(), Object.class, 0));
     }
 
+    /*
+     * Returns the index of the method parameter with the given name. Fails if the class was compiled
+     * without -parameters (the names would be synthetic names like arg0) or if there is no such parameter.
+     */
+    private static int findParameterIndex(MethodInfo methodInfo, String parameterName) {
+        MethodParameterInfo[] infos = methodInfo.getParameterInfos();
+        for (MethodParameterInfo info : infos) {
+            if (!info.isNamePresent()) {
+                throw new ValidationException("Parameter name " + parameterName + " used in method " + methodInfo
+                        + ", but parameter names are not available: compile the query definition with the javac"
+                        + " option -parameters or use the parameter index, for example {%1}");
+            }
+        }
+        for (int i = 0; i < infos.length; i++) {
+            if (infos[i].getName().equals(parameterName)) {
+                return i;
+            }
+        }
+        StringBuilder available = new StringBuilder();
+        for (MethodParameterInfo info : infos) {
+            available.append(available.length() == 0 ? "" : ", ").append(info.getName());
+        }
+        throw new ValidationException("Invalid parameter name " + parameterName + " for method " + methodInfo
+                + (infos.length == 0 ? "; the method has no parameters" : "; available parameters: " + available));
+    }
+
     private static List<ParameterMapping> createParameterMappers(Class<?> queryDefinitionClass, MethodInfo methodInfo, ParameterDefinition[] parameterDefs) {
         List<ParameterMapping> list = new ArrayList<>();
         for (ParameterDefinition parameter : parameterDefs) {
@@ -97,19 +123,7 @@ public final class AnnotationMapperFactory {
             String mappingType = parameter.getType();
             int index;
             if (parameter.getParameterName() != null) {
-                index = -1;
-                MethodParameterInfo[] infos = methodInfo.getParameterInfos();
-                for (int i = 0; i < infos.length; i++) {
-                    if (infos[i].getName().equals(parameter.getParameterName())) {
-                        index = i;
-                        break;
-                    }
-                }
-                if (index == -1) {
-                    throw new ValidationException("Invalid parameter name " + parameter.getParameterName() +
-                            " or JDK does not support parameter names or is not enabled for method " + methodInfo +
-                            "\nTo enable use javac option -parameters");
-                }
+                index = findParameterIndex(methodInfo, parameter.getParameterName());
             } else {
                 index = parameter.getParameter() - 1;
                 if (index < 0 || index >= methodInfo.getParameterInfos().length) {
