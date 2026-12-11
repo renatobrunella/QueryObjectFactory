@@ -42,9 +42,10 @@ Person person = queries.getPerson(42);
 
 ## Documentation
 
+- **[Documentation Site](https://renatobrunella.github.io/QueryObjectFactory/):** browsable overview, User Manual, Release Notes, and Javadoc.
 - **[User Manual](docs/USER_MANUAL.md):** all options, with examples.
 - [Release Notes](RELEASE_NOTES.md): what's new in 2.0 and how to migrate from 1.x.
-- Javadoc: built with `mvn package` into `target/qof-<version>-javadoc.jar`.
+- [Javadoc](https://renatobrunella.github.io/QueryObjectFactory/apidocs/): API reference (also built locally with `mvn package` into `target/qof-<version>-javadoc.jar`).
 
 ## Requirements
 
